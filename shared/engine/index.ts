@@ -63,8 +63,8 @@ export { computeNetPositions } from './trade'
 export { windowSum, computeFreeCreditLimit } from './grandfathering'
 export { benchmarkFor } from './benchmarking'
 export { hybridFreeFor } from './hybrid'
-export { bidSteps, clearAuction, MAX_SWEEP_STEPS } from './auction'
-export type { AuctionBid, AuctionStep } from './auction'
+export { bidSteps, clearAuction, MAX_SWEEP_STEPS, splitAward } from './auction'
+export type { AuctionBid, AuctionStep, AuctionStepResult } from './auction'
 export {
   matchOrder,
   cancelOrder,

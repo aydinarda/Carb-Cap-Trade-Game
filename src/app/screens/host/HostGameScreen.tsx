@@ -24,6 +24,7 @@ import { MarketTicker, OrderBook, TradesFeed } from '../../components/game/marke
 import { PlayerHistoryDialog } from './PlayerHistoryDialog'
 import { ClassYearChart, IndustryBreakdownChart } from '../../components/game/charts'
 import { cn } from '../../components/game/theme'
+import { useCountdown } from '../../components/game/useCountdown'
 import { useGame } from '../../net/GameContext'
 import {
   EnergyCrisisPanel,
@@ -45,6 +46,17 @@ const NEXT_ACTION: Partial<
   reveal: { event: 'host:openTrade', label: () => 'Open the market' },
   trade: { event: 'host:closeTrade', label: () => 'Close market → realize & settle' },
   yearSummary: { event: 'host:advanceYear', label: (y) => `Start Year ${y + 1}` },
+}
+
+/** While the class reads the auction's result: why nothing is trading yet, and for how long. */
+function AuctionResultNotice({ ms }: { ms: number | null }) {
+  const left = useCountdown(ms)
+  if (left === 0) return null
+  return (
+    <span className="block text-xs text-accent">
+      Auction results on screen, trading starts in {Math.ceil(left / 1000)} s
+    </span>
+  )
 }
 
 export function HostGameScreen({ snap }: { snap: HostSnapshot }) {
@@ -102,6 +114,7 @@ export function HostGameScreen({ snap }: { snap: HostSnapshot }) {
               Market open · last price{' '}
               <span className="text-foreground font-bold">{snap.market?.lastPrice ?? '—'}</span> ·{' '}
               {snap.market?.volume ?? 0} cr traded
+              <AuctionResultNotice key={snap.currentYear} ms={snap.auctionResultMs ?? null} />
             </span>
           )}
           {(snap.phase === 'reveal' || snap.phase === 'yearSummary') && (

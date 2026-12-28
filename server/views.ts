@@ -492,6 +492,7 @@ export function playerSnapshot(
     freeAllocationBasis: session.freeAllocationBasis,
     auctionSupply: session.usesAuction ? (record?.regulatorPool ?? 0) : 0,
     auctionPrice: record?.auctionPrice ?? null,
+    auctionResultMs: session.auctionResultMs(),
     // What this player's sector benchmark is worth this year, and the sector average it is
     // set against — the two numbers the benchmark cap-stage panels explain. Gated on what
     // the mechanism says its free allocation is DERIVED from, not on the mode name, so a
@@ -640,6 +641,7 @@ export function hostSnapshot(session: Session): HostSnapshot {
     referendum: referendumView(session, null),
     shockLandsIn: session.nextShockRound(),
     auctionPrice: record?.auctionPrice ?? null,
+    auctionResultMs: session.auctionResultMs(),
     prevMarketPrice: session.previousMarketPrice(),
     market: record ? buildMarketView(record.orders, record.trades) : null,
     playerHistory: buildPlayerHistory(session),

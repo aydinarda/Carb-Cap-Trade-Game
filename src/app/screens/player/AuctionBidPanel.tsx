@@ -5,7 +5,7 @@ import { bidSteps, MAX_SWEEP_STEPS, type AuctionStep } from '@shared/engine/auct
 import type { PlayerSnapshot } from '@shared/types'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
-import { FlowHint, LastRoundPrice, StatCard } from '../../components/game/cards'
+import { FlowHint, LastRoundPrice } from '../../components/game/cards'
 import { CAP_FLOW } from '../../components/game/theme'
 import { useGame } from '../../net/GameContext'
 
@@ -59,7 +59,6 @@ export function AuctionBidPanel({ snap }: { snap: PlayerSnapshot }) {
   const { submitBid, submitSweep } = useGame()
   const expected = snap.you.plannedEmission
   const committed = snap.you.auctionBid
-  const cleared = snap.auctionPrice !== null
 
   const [steps, setSteps] = useState<AuctionStep[]>(() => initialSteps(snap))
   const [busy, setBusy] = useState(false)
@@ -98,48 +97,6 @@ export function AuctionBidPanel({ snap }: { snap: PlayerSnapshot }) {
           : `Sweep submitted: ${live.length} steps, ${total} credits in total`,
       )
     }
-  }
-
-  // After the auction clears, show the outcome.
-  if (cleared) {
-    const award = snap.you.auctionAward ?? 0
-    const clearing = snap.auctionPrice ?? 0
-    return (
-      <div className="rounded-xl border border-accent/30 bg-card/80 p-5">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono uppercase tracking-wider mb-4">
-          <Gavel size={12} className="text-accent" />
-          Auction result — Year {snap.currentYear}
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <StatCard label="Clearing price" value={clearing} tone="accent" hint="everyone pays this" />
-          <StatCard label="You won" value={award} unit="cr" tone={award > 0 ? 'good' : 'bad'} />
-          <StatCard label="Cost" value={r1(award * clearing)} tone="bad" hint={`${award} × ${clearing}`} />
-        </div>
-        {committed && bidSteps(committed).length === 1 && (
-          <p className="text-[11px] text-muted-foreground font-mono mt-3">
-            Your bid was {committed.qty} cr at up to {committed.price}.{' '}
-            {committed.price >= clearing
-              ? 'Won at the clearing price.'
-              : 'Bid below clearing — not filled.'}
-          </p>
-        )}
-        {committed && bidSteps(committed).length > 1 && (
-          <div className="mt-3 flex flex-col gap-0.5">
-            <p className="text-[11px] text-muted-foreground font-mono">Your sweep, step by step:</p>
-            {bidSteps(committed).map((step, i) => (
-              <p key={i} className="text-[11px] text-muted-foreground font-mono">
-                {step.qty} cr at up to {step.price} —{' '}
-                {step.price > clearing
-                  ? 'filled at the clearing price'
-                  : step.price === clearing
-                    ? 'the marginal step: filled in part, pro-rata'
-                    : 'below clearing — not filled'}
-              </p>
-            ))}
-          </div>
-        )}
-      </div>
-    )
   }
 
   return (

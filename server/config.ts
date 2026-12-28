@@ -25,6 +25,15 @@ export const FLUSH_PER_SOCKET_MS =
   process.env.BROADCAST_FLUSH_PER_SOCKET_MS !== undefined ? Number(process.env.BROADCAST_FLUSH_PER_SOCKET_MS) : 5
 export const FLUSH_MAX_MS = Number(process.env.BROADCAST_FLUSH_MAX_MS) || 1000
 
+/**
+ * How long the auction's result stays on every student's screen when the market opens (ms). Bots
+ * and RL agents start trading when it is over, so nobody trades while the class is reading. Only
+ * in modes with an auction; 0 turns both off. Applied by the live server alone (`sockets.ts`): the
+ * simulator and RL training never wait, so the agents' training does not change.
+ */
+export const AUCTION_RESULT_MS =
+  process.env.AUCTION_RESULT_MS !== undefined ? Number(process.env.AUCTION_RESULT_MS) : 7000
+
 /** Instructor secret for creating/controlling sessions. Set HOST_KEY in production. */
 export const HOST_KEY = process.env.HOST_KEY || 'letmein'
 

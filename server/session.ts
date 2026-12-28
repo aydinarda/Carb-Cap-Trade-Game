@@ -129,6 +129,12 @@ export class Session {
   readonly playerTokens = new Map<string, string>()
   private readonly rng: Rng
   private orderSeq = 0
+  /**
+   * Until when (epoch ms) the auction's result covers the players' screens and the bots and agents
+   * hold back. Set by the live server when the host opens the market; null in the simulator and in
+   * training. Not part of `GameState`: it is about the screens, not about the game.
+   */
+  auctionResultUntil: number | null = null
 
   /**
    * `override` is a deep-partial patch onto the shipped defaults — the entire interface a
@@ -1597,6 +1603,12 @@ export class Session {
   openTrade() {
     this.requirePhase('reveal')
     this.state.phase = 'trade'
+  }
+
+  /** How much longer the auction's result stays on screen; null when it is not showing. */
+  auctionResultMs(now = Date.now()): number | null {
+    if (this.state.phase !== 'trade' || this.auctionResultUntil === null) return null
+    return this.auctionResultUntil > now ? this.auctionResultUntil - now : null
   }
 
   closeTrade() {

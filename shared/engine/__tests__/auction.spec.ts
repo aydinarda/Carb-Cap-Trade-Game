@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createRng } from '../rng'
-import { clearAuction, type AuctionBid } from '../auction'
+import { bidSteps, clearAuction, splitAward, type AuctionBid } from '../auction'
 
 describe('clearAuction (uniform-price, sealed-bid)', () => {
   it('fills highest bidders first; everyone pays the single clearing price', () => {
@@ -105,5 +105,46 @@ describe('clearAuction — sweeps (several steps per company)', () => {
     expect(clearAuction(book, 500)).toEqual({ clearingPrice: 12, awarded: { A: 60, B: 10 } })
     // A step under the reserve wins nothing, exactly as a plain bid there would.
     expect(clearAuction(book, 500, 15)).toEqual({ clearingPrice: 18, awarded: { A: 40, B: 10 } })
+  })
+})
+
+describe('splitAward: what each step of a bid won', () => {
+  const sweep: AuctionBid = { qty: 200, price: 40, steps: [{ qty: 50, price: 25 }, { qty: 100, price: 40 }, { qty: 50, price: 30 }] }
+
+  it('fills from the dearest step down: full, in part, nothing', () => {
+    expect(splitAward(sweep, 120)).toEqual([
+      { qty: 100, price: 40, won: 100 },
+      { qty: 50, price: 30, won: 20 },
+      { qty: 50, price: 25, won: 0 },
+    ])
+    expect(splitAward(sweep, 0).map((s) => s.won)).toEqual([0, 0, 0])
+    expect(splitAward(sweep, 200).map((s) => s.won)).toEqual([100, 50, 50])
+  })
+
+  it('takes a one-step bid, and drops a step of zero', () => {
+    expect(splitAward({ qty: 80, price: 20 }, 30.5)).toEqual([{ qty: 80, price: 20, won: 30.5 }])
+    expect(splitAward({ qty: 0, price: 20 }, 0)).toEqual([])
+  })
+
+  it('agrees with the auction itself, step by step, over random sweeps', () => {
+    const rng = createRng(5)
+    for (let game = 0; game < 200; game++) {
+      const bids: Record<string, AuctionBid> = {}
+      for (let c = 0; c < 6; c++) {
+        const prices = [...new Set(Array.from({ length: rng.int(1, 5) }, () => rng.int(10, 40)))]
+        const steps = prices.map((price) => ({ qty: rng.int(1, 80), price }))
+        bids[`P${c}`] = { qty: steps.reduce((a, s) => a + s.qty, 0), price: Math.max(...prices), steps }
+      }
+      const supply = rng.int(50, 900)
+      const { awarded } = clearAuction(bids, supply, 15)
+      // The same auction with every step entered as a bidder of its own: its awards ARE the split.
+      const alone = Object.fromEntries(
+        Object.entries(bids).flatMap(([id, bid]) => bidSteps(bid).map((s) => [`${id}@${s.price}`, { ...s }])),
+      )
+      const perStep = clearAuction(alone, supply, 15).awarded
+      for (const [id, bid] of Object.entries(bids)) {
+        for (const s of splitAward(bid, awarded[id])) expect(s.won).toBeCloseTo(perStep[`${id}@${s.price}`], 6)
+      }
+    }
   })
 })

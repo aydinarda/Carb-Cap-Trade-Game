@@ -23,7 +23,8 @@ import { observe, type FeatureSet, type RlMode, type StepKind } from './observe'
  * decisions, with the abatement decision straight after the last; a referendum's vote stage the
  * first (the vote, by the shared rule). A stage that closes early skips the rest (for the market
  * `finishWindow` still takes the abatement decision at the close), and an agent that has made
- * them all waits for the stage to end. The models were trained on 15 decisions 2 s apart over a
+ * them all waits for the stage to end. After an auction the market's schedule starts once the
+ * result has left the students' screens (`Session.auctionResultUntil`, 7 s). The models were trained on 15 decisions 2 s apart over a
  * 30 s window, with no time in their observation, so they run unchanged on this schedule.
  *
  * A policy only understands the mode it was trained in, and the host can change the mode under
@@ -302,6 +303,9 @@ export class RlAgentManager {
     // The market: up to a full schedule of buy/sell decisions, the abatement decision straight
     // after the last of them, then nothing until the market closes.
     if (phase === 'trade') {
+      // While the class reads the auction's result the market has not started for the agent either:
+      // its schedule runs from when the result leaves the screen.
+      if (session.auctionResultMs(now) !== null) return false
       if (!this.due(agent, `${year}:trade`, now, this.offsets.length)) return false
       this.decide(session, agent, 'trade')
       if (agent.clock!.done) this.decide(session, agent, 'abate')

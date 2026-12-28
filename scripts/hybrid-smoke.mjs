@@ -101,7 +101,7 @@ ok(hp.you.creditsHeld > hp.you.freeAllocation,
 
 // ===== TRADE =====
 await call(host, 'host:openTrade')
-await wait(26000) // ~10 bot ticks
+await wait(33000) // 7 s of auction results, then ~10 bot ticks
 const P = hs.config.penaltyRate
 const mv = hs.market
 const prices = mv.trades.map((t) => t.price)
@@ -164,7 +164,7 @@ ok(hp.prevMarketPrice !== null && hp.prevMarketPrice > 0,
 // ===== mode switching still works =====
 await call(host, 'host:closeCapStage')
 await call(host, 'host:openTrade')
-await wait(13000) // ~5 ticks
+await wait(20000) // 7 s of auction results, then ~5 ticks
 await call(host, 'host:closeTrade')
 await wait(200)
 await call(host, 'host:setCapMode', { mode: 'benchmarking' })

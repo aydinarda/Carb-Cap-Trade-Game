@@ -46,7 +46,7 @@ console.log('  trader awards:', traderGrant.map((p) => `${p.botType}=${p.regulat
 
 // ===== TRADE =====
 await call(host, 'host:openTrade')
-await wait(24000) // ~9-10 bot ticks
+await wait(31000) // 7 s of auction results, then ~9-10 bot ticks
 const mv = hs.market
 const prices = mv.trades.map((t) => t.price)
 ok(mv.trades.length > 0, `trades happened: ${mv.trades.length}`)

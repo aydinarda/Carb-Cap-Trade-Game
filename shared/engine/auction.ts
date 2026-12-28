@@ -24,6 +24,31 @@ export function bidSteps(bid: AuctionBid): AuctionStep[] {
   return bid.steps?.length ? bid.steps : [bid]
 }
 
+/** One step of a bid and how much of it was won. */
+export interface AuctionStepResult extends AuctionStep {
+  won: number
+}
+
+/**
+ * How a company's award splits over the steps of its bid, dearest first.
+ *
+ * `clearAuction` returns one total per company. It fills every step above the clearing price in
+ * full, the step at that price in part and none below it, so handing the total out from the dearest
+ * step down gives back exactly what each step won.
+ */
+export function splitAward(bid: AuctionBid, award: number): AuctionStepResult[] {
+  let left = award
+  return bidSteps(bid)
+    .filter((step) => step.qty > 0)
+    .map(({ qty, price }) => ({ qty, price }))
+    .sort((a, b) => b.price - a.price)
+    .map((step) => {
+      const won = round1(Math.min(step.qty, Math.max(0, left)))
+      left = round1(left - won)
+      return { ...step, won }
+    })
+}
+
 /**
  * Single-round, sealed-bid, uniform-price auction (EU-ETS style primary market).
  * Bids are ranked by price (highest first) and filled until the fixed `supply`

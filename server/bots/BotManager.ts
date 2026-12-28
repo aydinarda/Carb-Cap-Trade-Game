@@ -66,8 +66,11 @@ export class BotManager {
     return rt
   }
 
-  private tick() {
+  /** One pass over every active room. Public so tests can drive the clock. */
+  tick(now = Date.now()) {
     for (const session of this.store.activeSessions()) {
+      // The class is still reading the auction's result.
+      if (session.auctionResultMs(now) !== null) continue
       const acted = stepBots(session, this.rngFor(session), (playerId) =>
         this.rtFor(session.state.roomCode, playerId),
       )

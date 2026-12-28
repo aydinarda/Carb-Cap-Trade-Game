@@ -1,6 +1,6 @@
 import type { Ack, SocketAuth } from '../shared/events'
 import { Broadcaster, type AppSocket, type IO } from './broadcaster'
-import { HOST_KEY, SEED } from './config'
+import { AUCTION_RESULT_MS, HOST_KEY, SEED } from './config'
 import { traceConnection, traceDrop, traceResume } from './connLog'
 import { agents } from './rl/manager'
 import { GameError, Session, SessionStore } from './session'
@@ -175,7 +175,11 @@ export function registerSockets(io: IO): Broadcaster {
     socket.on('host:closeCapStage', (_p, ack) =>
       hostAction(broadcaster, socket, ack, (s) => s.closeCapStage()))
     socket.on('host:openTrade', (_p, ack) =>
-      hostAction(broadcaster, socket, ack, (s) => s.openTrade()))
+      hostAction(broadcaster, socket, ack, (s) => {
+        s.openTrade()
+        // The class first sees what its bids won; bots and agents wait until it is over.
+        s.auctionResultUntil = s.usesAuction ? Date.now() + AUCTION_RESULT_MS : null
+      }))
     socket.on('host:closeTrade', (_p, ack) =>
       hostAction(broadcaster, socket, ack, (s) => {
         // RL agents take the abatement decision they would otherwise have reached only after their

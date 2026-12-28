@@ -895,6 +895,11 @@ export interface PlayerSnapshot {
   auctionSupply: number
   /** Uniform clearing price, once the auction has closed. */
   auctionPrice: number | null
+  /**
+   * The market has just opened and the auction's result is on everyone's screen: how much longer,
+   * in ms. Null otherwise. Bots and agents wait the same time (`Session.auctionResultUntil`).
+   */
+  auctionResultMs: number | null
   /** Benchmark modes: this year's tightened benchmark for the player's sector. Under
    *  hybrid this is the FULL sector benchmark; `you.freeAllocation` is the share issued. */
   sectorBenchmark: number | null
@@ -1037,6 +1042,8 @@ export interface HostSnapshot {
   screening: ScreeningRow[]
   /** This year's clearing price (null before the auction closes). */
   auctionPrice: number | null
+  /** How much longer the class is looking at the auction's result; see PlayerSnapshot. */
+  auctionResultMs: number | null
   /** Previous settled year's discovered market price (VWAP) — a price signal. */
   prevMarketPrice: number | null
   /** Live order-book market. */

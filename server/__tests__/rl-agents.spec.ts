@@ -251,6 +251,23 @@ describe('RL agents decide on the stage schedule', () => {
     expect(stats()).toMatchObject({ trades: 15, abatements: 1, errors: 0 }) // and nothing in the 20 s after
   })
 
+  it('starts its market schedule when the auction result leaves the screen, not when the market opens', () => {
+    const { s, clock, run, stats } = room(11)
+    s.startYear()
+    run(2_500)
+    s.closeCapStage()
+    s.openTrade()
+    const opened = clock.now
+    s.auctionResultUntil = opened + 7_000 // what the live server sets (sockets.ts)
+    const at: number[] = []
+    run(70_000, 50, () => {
+      if (stats().trades > at.length) at.push(clock.now - opened)
+    })
+    // The first poll at 7 s sees the market open; every decision follows from there.
+    expect(at).toEqual(decisionOffsets(RL_STAGE_SCHEDULE).map((ms) => ms + 7_000))
+    expect(stats()).toMatchObject({ trades: 15, abatements: 1, errors: 0 })
+  })
+
   it('skips the rest when the market closes early, and takes the abatement decision at the close', () => {
     const { manager, s, run, stats } = room(12)
     s.startYear()

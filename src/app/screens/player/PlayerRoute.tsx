@@ -8,7 +8,7 @@ import { EmissionsRevealScreen } from './EmissionsRevealScreen'
 import { JoinScreen } from './JoinScreen'
 import { LobbyScreen } from './LobbyScreen'
 import { ReferendumPanel } from './ReferendumPanel'
-import { TradeStageScreen } from './TradeStageScreen'
+import { TradePhase } from './TradePhase'
 import { YearSummaryScreen } from './YearSummaryScreen'
 
 export function PlayerRoute() {
@@ -48,7 +48,8 @@ export function PlayerRoute() {
       case 'reveal':
         return <EmissionsRevealScreen snap={snap} />
       case 'trade':
-        return <TradeStageScreen snap={snap} />
+        // Keyed by year: each market opens with its own auction result.
+        return <TradePhase key={snap.currentYear} snap={snap} />
       case 'yearSummary':
       case 'ended':
         return <YearSummaryScreen snap={snap} />
