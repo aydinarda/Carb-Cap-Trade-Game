@@ -576,6 +576,7 @@ export function AnnouncementsPanel({ snap }: { snap: PlayerSnapshot }) {
 
   return (
     <div
+      data-tour="announcements"
       className={cn(
         'rounded-xl border px-4 py-2.5 mb-4',
         liveCount > 0 ? 'border-destructive/40 bg-destructive/5' : 'border-border bg-card/50',

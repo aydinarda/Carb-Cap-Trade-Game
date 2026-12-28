@@ -1,4 +1,5 @@
-import { Eye, LogOut, ScanSearch, ShieldAlert, ShieldCheck, User, WifiOff } from 'lucide-react'
+import { CircleHelp, Eye, LogOut, ScanSearch, ShieldAlert, ShieldCheck, User, WifiOff } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import type { PlayerSnapshot } from '@shared/types'
 import { useGame } from '../../net/GameContext'
 import { AnnouncementsPanel, PhaseBadge } from '../../components/game/cards'
@@ -9,10 +10,12 @@ import { JoinScreen } from './JoinScreen'
 import { LobbyScreen } from './LobbyScreen'
 import { ReferendumPanel } from './ReferendumPanel'
 import { TradePhase } from './TradePhase'
+import { markTrainingSeen, trainingSeen } from './training/seen'
+import { Training } from './training/Training'
 import { YearSummaryScreen } from './YearSummaryScreen'
 
 export function PlayerRoute() {
-  const { playerSnapshot, resuming, connected, leave, watching } = useGame()
+  const { playerSnapshot, resuming, watching } = useGame()
 
   if (!playerSnapshot && watching) {
     // Never the join screen here: joining would overwrite the host identity this page uses.
@@ -38,8 +41,48 @@ export function PlayerRoute() {
     return <JoinScreen />
   }
 
-  const snap = playerSnapshot
-  const body = (() => {
+  return <PlayerGame snap={playerSnapshot} />
+}
+
+/** The game, and the training over it: once by itself when a student joins, and on the ? button. */
+function PlayerGame({ snap }: { snap: PlayerSnapshot }) {
+  const { watching } = useGame()
+  const [training, setTraining] = useState(() => !watching && snap.phase === 'lobby' && !trainingSeen(snap))
+  const endTraining = () => {
+    markTrainingSeen(snap)
+    setTraining(false)
+    window.scrollTo(0, 0)
+  }
+  return (
+    <>
+      {/* Hidden, not removed: a half-typed order and the countdowns survive a look at the training. */}
+      <div hidden={training}>
+        <PlayerShell snap={snap} onHelp={watching ? undefined : () => setTraining(true)} />
+      </div>
+      {training && <Training real={snap} onExit={endTraining} />}
+    </>
+  )
+}
+
+/**
+ * The player's page around the current stage: header, notices, announcements and the stage itself.
+ * The training draws the same shell over its practice game, with `body` and `overlay` of its own.
+ */
+export function PlayerShell({
+  snap,
+  onHelp,
+  body,
+  overlay,
+}: {
+  snap: PlayerSnapshot
+  onHelp?: () => void
+  /** Shown instead of the stage's own screen. */
+  body?: ReactNode
+  /** Drawn over the page, under the fill notifications. */
+  overlay?: ReactNode
+}) {
+  const { connected, leave, watching } = useGame()
+  const stage = () => {
     switch (snap.phase) {
       case 'lobby':
         return <LobbyScreen snap={snap} />
@@ -54,7 +97,7 @@ export function PlayerRoute() {
       case 'ended':
         return <YearSummaryScreen snap={snap} />
     }
-  })()
+  }
 
   return (
     <div className="relative min-h-screen bg-background overflow-x-hidden">
@@ -94,6 +137,17 @@ export function PlayerRoute() {
               <User size={12} />
               {snap.you.name}
             </span>
+            {onHelp && (
+              <button
+                type="button"
+                onClick={onHelp}
+                className="flex items-center text-muted-foreground hover:text-primary transition-colors"
+                title="Show me how to play"
+                aria-label="Show me how to play"
+              >
+                <CircleHelp size={16} />
+              </button>
+            )}
             {watching ? (
               <span className="flex items-center gap-1.5 text-xs font-mono text-accent border border-accent/40 bg-accent/10 rounded-full px-2 py-0.5">
                 <Eye size={12} /> watching — read only
@@ -116,7 +170,8 @@ export function PlayerRoute() {
         <AnnouncementsPanel snap={snap} />
         {/* Above the year summary while the class talks and votes, and with its result after. */}
         <ReferendumPanel snap={snap} />
-        {body}
+        {body ?? stage()}
+        {overlay}
       </div>
     </div>
   )
@@ -176,7 +231,7 @@ function ScreeningBanner({ notice }: { notice: NonNullable<PlayerSnapshot['you']
   )
 }
 
-export function CenteredShell({ children }: { children: React.ReactNode }) {
+export function CenteredShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative min-h-screen bg-background flex items-center justify-center overflow-hidden">
       <EcoDots />

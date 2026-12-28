@@ -106,7 +106,7 @@ export function AuctionBidPanel({ snap }: { snap: PlayerSnapshot }) {
           <Gavel size={12} className="text-accent" />
           Auction — sealed bid, Year {snap.currentYear}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-tour="auction-need">
           {/* What this company still has to BUY — it is what the quantity field defaults to,
               so without it on screen the default is a number out of nowhere. Where credits
               are already held the full expectation is shown too, or the residual looks
@@ -172,6 +172,7 @@ export function AuctionBidPanel({ snap }: { snap: PlayerSnapshot }) {
             variant="outline"
             size="sm"
             onClick={addStep}
+            data-tour="add-step"
             disabled={steps.length >= MAX_SWEEP_STEPS}
             className="font-mono text-xs"
           >
@@ -197,7 +198,7 @@ export function AuctionBidPanel({ snap }: { snap: PlayerSnapshot }) {
             ? `${total.toLocaleString()} cr in total · at most ${worst.cost.toLocaleString()} if it clears at ${worst.at}`
             : `If fully won: up to ${worst.cost.toLocaleString()} cost`}
         </span>
-        <Button onClick={() => void submit()} disabled={busy} className="font-bold">
+        <Button onClick={() => void submit()} disabled={busy} data-tour="submit-bid" className="font-bold">
           {committed ? (
             <>
               <Check size={14} /> Update bid

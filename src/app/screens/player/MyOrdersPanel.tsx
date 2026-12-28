@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { MyOrder } from '@shared/types'
 import { FillBar } from '../../components/game/FillBar'
 import { cn } from '../../components/game/theme'
+import { useGame } from '../../net/GameContext'
 
 const r1 = (n: number) => Math.round(n * 10) / 10
 
@@ -24,13 +25,16 @@ function loadOpen(): boolean {
  * first, each with its own cancel button (the only way to cancel one the book no longer shows).
  */
 export function MyOrdersPanel({ orders, onCancel }: { orders: MyOrder[]; onCancel: (id: string) => void }) {
-  const [shown, setShown] = useState(loadOpen)
+  // The training points at this panel, so there it is open whatever the student chose in the game.
+  const { practice } = useGame()
+  const [shown, setShown] = useState(() => practice || loadOpen())
   const open = orders.filter((o) => o.status === 'open')
   const closed = orders.filter((o) => o.status !== 'open')
 
   const toggle = () => {
     const next = !shown
     setShown(next)
+    if (practice) return
     try {
       localStorage.setItem(OPEN_KEY, next ? 'open' : 'closed')
     } catch {
@@ -39,7 +43,7 @@ export function MyOrdersPanel({ orders, onCancel }: { orders: MyOrder[]; onCance
   }
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4 flex flex-col gap-3">
+    <section data-tour="my-orders" className="rounded-xl border border-border bg-card p-4 flex flex-col gap-3">
       <button
         type="button"
         onClick={toggle}

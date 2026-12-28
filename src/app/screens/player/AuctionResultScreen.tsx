@@ -65,7 +65,7 @@ export function AuctionResultScreen({
         </div>
 
         {steps.length > 0 && (
-          <ul className="flex flex-col gap-4">
+          <ul data-tour="auction-bars" className="flex flex-col gap-4">
             {steps.map((step) => (
               <StepBar key={step.price} step={step} clearing={clearing} />
             ))}

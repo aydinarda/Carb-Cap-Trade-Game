@@ -68,6 +68,7 @@ export function PriceStrip({
         <button
           key={c.label}
           type="button"
+          data-tour={c.label === 'Ask' ? 'best-ask' : undefined}
           disabled={c.value === null}
           onClick={() => c.value !== null && onPick(c.value)}
           title={c.value !== null ? 'Use this price' : undefined}

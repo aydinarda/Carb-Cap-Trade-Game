@@ -457,6 +457,7 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
                 <button
                   key={s}
                   type="button"
+                  data-tour={`side-${s}`}
                   onClick={() => setSide(s)}
                   className={cn(
                     'py-2 text-sm font-bold transition-colors',
@@ -514,6 +515,7 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
             <Button
               type="submit"
               disabled={orderValue === null || busy}
+              data-tour="place-order"
               className={cn(
                 'w-full font-bold',
                 side === 'buy'
@@ -706,6 +708,7 @@ function Field({
           <button
             type="button"
             onClick={maxAction.onClick}
+            data-tour="max-qty"
             className="absolute right-1 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground hover:bg-surface-alt transition-colors"
           >
             {maxAction.label}

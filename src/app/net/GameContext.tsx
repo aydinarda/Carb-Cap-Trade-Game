@@ -85,7 +85,23 @@ interface GameContextValue {
   leave: () => void
   /** The company being watched on the read-only watch page; null when playing or hosting. */
   watching: string | null
+  /** The screens are showing the training's practice game, not the room. */
+  practice: boolean
 }
+
+/** Everything a student's screen can do. */
+export type PlayerActions = Pick<
+  GameContextValue,
+  | 'submitBid'
+  | 'submitSweep'
+  | 'setBorrow'
+  | 'placeOrder'
+  | 'cancelOrder'
+  | 'abate'
+  | 'sendChat'
+  | 'vote'
+  | 'leave'
+>
 
 const GameContext = createContext<GameContextValue | null>(null)
 
@@ -221,6 +237,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         vote: readOnly,
         leave: () => window.close(),
         watching,
+        practice: false,
       }
     }
 
@@ -243,10 +260,37 @@ export function GameProvider({ children }: { children: ReactNode }) {
       vote,
       leave,
       watching: null,
+      practice: false,
     }
   }, [connected, snapshot, hasIdentity, watching])
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>
+}
+
+/**
+ * The player screens inside act on a practice game instead of the room: every action a student has
+ * goes to `actions`, and the ones that open or run a room are refused. Nothing in here can reach
+ * the socket.
+ */
+export function PracticeProvider({ actions, children }: { actions: PlayerActions; children: ReactNode }) {
+  const room = useGame()
+  const refuse = async () => {
+    throw new Error('Not available in the practice game')
+  }
+  return (
+    <GameContext.Provider
+      value={{
+        ...room,
+        ...actions,
+        joinAsPlayer: refuse,
+        createSession: refuse,
+        hostAction: async () => false,
+        practice: true,
+      }}
+    >
+      {children}
+    </GameContext.Provider>
+  )
 }
 
 export function useGame(): GameContextValue {
