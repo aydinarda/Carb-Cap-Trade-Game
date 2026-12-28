@@ -1,5 +1,5 @@
 import type { PlayerSnapshot } from '@shared/types'
-import { AllocationCard, FlowHint, StatCard } from '../../components/game/cards'
+import { AllocationCard, FlowHint, LastRoundPrice, StatCard } from '../../components/game/cards'
 import { EmissionHistoryChart } from '../../components/game/charts'
 import { CAP_FLOW } from '../../components/game/theme'
 import { AuctionBidPanel } from './AuctionBidPanel'
@@ -61,6 +61,9 @@ export function CapStageScreen({ snap }: { snap: PlayerSnapshot }) {
   return (
     <div className="flex flex-col gap-5">
       <AllocationCard freeAllocation={freeAllocation} mode={snap.capMode!} />
+      <div className="flex justify-end -mt-2">
+        <LastRoundPrice snap={snap} />
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <StatCard
           label={`Year ${snap.currentYear} emissions`}

@@ -57,7 +57,7 @@ export function PriceStrip({
   const usePrev = market.lastPrice === null && prevPrice != null
   const cells: { label: string; value: number | null; accent?: boolean }[] = [
     ...(auctionPrice != null ? [{ label: 'Auction', value: auctionPrice, accent: true }] : []),
-    { label: usePrev ? 'Prev round' : 'Last', value: usePrev ? prevPrice! : market.lastPrice },
+    { label: usePrev ? 'Last round' : 'Last', value: usePrev ? prevPrice! : market.lastPrice },
     { label: 'Bid', value: market.bestBid },
     { label: 'Ask', value: market.bestAsk },
     { label: 'VWAP', value: market.vwap },

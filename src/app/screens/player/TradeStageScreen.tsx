@@ -126,9 +126,9 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
 
   // The market's recent prints, oldest first — the sparkline beside the price.
   const priceSeries = (market?.trades ?? []).map((t) => t.price).slice(-24)
-  const prevPrice = snap.prevMarketPrice
+  const prevPrice = snap.referencePrice
   const priceChange =
-    marketPrice !== null && prevPrice !== null && prevPrice > 0
+    marketPrice !== null && prevPrice > 0
       ? Math.round(((marketPrice - prevPrice) / prevPrice) * 1000) / 10
       : null
 
@@ -204,8 +204,8 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
           aside={<Sparkline points={priceSeries} color={PALETTE.market} />}
           hint={
             market?.vwap != null
-              ? `VWAP ${r1(market.vwap)}${priceChange !== null ? ` · ${priceChange > 0 ? '+' : ''}${priceChange}% vs last year` : ''}`
-              : 'nothing traded yet'
+              ? `VWAP ${r1(market.vwap)}${priceChange !== null ? ` · ${priceChange > 0 ? '+' : ''}${priceChange}% vs last round` : ''}`
+              : `nothing traded yet · last round's price: ${r1(prevPrice)}`
           }
         />
         <StatCard
@@ -431,7 +431,7 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
               <PriceStrip
                 market={market}
                 auctionPrice={auctionPrice}
-                prevPrice={snap.prevMarketPrice}
+                prevPrice={r1(prevPrice)}
                 onPick={(p) => setPrice(String(p))}
               />
             )}
@@ -473,7 +473,7 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
                 unit="per tCO₂"
                 value={price}
                 onChange={setPrice}
-                placeholder={(auctionPrice ?? marketPrice)?.toString() ?? '10'}
+                placeholder={String(auctionPrice ?? marketPrice ?? r1(prevPrice))}
               />
               <Field
                 label="Quantity"

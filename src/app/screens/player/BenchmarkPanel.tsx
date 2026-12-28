@@ -1,6 +1,6 @@
 import { Ruler } from 'lucide-react'
 import type { PlayerSnapshot } from '@shared/types'
-import { FlowHint, StatCard } from '../../components/game/cards'
+import { FlowHint, LastRoundPrice, StatCard } from '../../components/game/cards'
 import { CAP_FLOW } from '../../components/game/theme'
 
 const r1 = (n: number) => Math.round(n * 10) / 10
@@ -41,15 +41,7 @@ export function BenchmarkPanel({ snap }: { snap: PlayerSnapshot }) {
           Benchmark allocation — Year {snap.currentYear}
         </div>
         {/* The price signal carried into this round. */}
-        {snap.prevMarketPrice !== null ? (
-          <span className="text-xs font-mono text-primary border border-primary/30 rounded-full px-2 py-0.5">
-            last round ≈ {r1(snap.prevMarketPrice)}
-          </span>
-        ) : (
-          <span className="text-xs font-mono text-muted-foreground border border-border rounded-full px-2 py-0.5">
-            first round — no price yet
-          </span>
-        )}
+        <LastRoundPrice snap={snap} />
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

@@ -376,6 +376,7 @@ export interface SharedPlayerView {
   classAggregate: ClassAggregate | null
   leaderboard: LeaderboardRow[] | null
   prevMarketPrice: number | null
+  referencePrice: number
 }
 
 export function sharedPlayerView(session: Session): SharedPlayerView {
@@ -391,6 +392,7 @@ export function sharedPlayerView(session: Session): SharedPlayerView {
     classAggregate: state.phase === 'lobby' ? null : classAggregate(session),
     leaderboard: settled ? leaderboard(session) : null,
     prevMarketPrice: session.previousMarketPrice(),
+    referencePrice: session.openingReference(),
   }
 }
 
@@ -473,6 +475,7 @@ export function playerSnapshot(
         ? (forSector(sectorAverages(state.config), player.industry) ?? null)
         : null,
     prevMarketPrice: shared.prevMarketPrice,
+    referencePrice: shared.referencePrice,
     market: shared.market,
     classAggregate: shared.classAggregate,
     leaderboard: shared.leaderboard,

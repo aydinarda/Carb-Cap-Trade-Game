@@ -5,7 +5,7 @@ import { bidSteps, MAX_SWEEP_STEPS, type AuctionStep } from '@shared/engine/auct
 import type { PlayerSnapshot } from '@shared/types'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
-import { FlowHint, StatCard } from '../../components/game/cards'
+import { FlowHint, LastRoundPrice, StatCard } from '../../components/game/cards'
 import { CAP_FLOW } from '../../components/game/theme'
 import { useGame } from '../../net/GameContext'
 
@@ -29,7 +29,7 @@ function residualNeed(snap: PlayerSnapshot): number {
 function initialSteps(snap: PlayerSnapshot): AuctionStep[] {
   const committed = snap.you.auctionBid
   if (committed) return bidSteps(committed).map((s) => ({ qty: s.qty, price: s.price }))
-  return [{ qty: residualNeed(snap), price: r1(snap.prevMarketPrice ?? 10) }]
+  return [{ qty: residualNeed(snap), price: r1(snap.referencePrice) }]
 }
 
 /**
@@ -78,7 +78,7 @@ export function AuctionBidPanel({ snap }: { snap: PlayerSnapshot }) {
   // A new step defaults to the same quantity at a lower price: the next slice of a demand curve.
   const addStep = () =>
     setSteps((all) => {
-      const last = all[all.length - 1] ?? { qty: residualNeed(snap), price: r1(snap.prevMarketPrice ?? 10) }
+      const last = all[all.length - 1] ?? { qty: residualNeed(snap), price: r1(snap.referencePrice) }
       return [...all, { qty: last.qty, price: r1(last.price * 0.8) }]
     })
   const removeStep = (i: number) => setSteps((all) => all.filter((_, k) => k !== i))
@@ -160,11 +160,7 @@ export function AuctionBidPanel({ snap }: { snap: PlayerSnapshot }) {
               <> of {expected.toLocaleString()}</>
             )}
           </span>
-          {snap.prevMarketPrice !== null && (
-            <span className="text-xs font-mono text-primary border border-primary/30 rounded-full px-2 py-0.5">
-              last round ≈ {r1(snap.prevMarketPrice)}
-            </span>
-          )}
+          <LastRoundPrice snap={snap} />
           <span className="text-xs font-mono text-accent border border-accent/30 rounded-full px-2 py-0.5">
             supply {snap.auctionSupply.toLocaleString()} cr
           </span>

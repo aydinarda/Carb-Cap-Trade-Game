@@ -515,6 +515,18 @@ export function WarningBanner({ children }: { children: ReactNode }) {
 }
 
 /**
+ * "last round's price: 25": the price signal carried into this round, the same badge on every cap-stage
+ * screen. In the first round it is the price the market opens around (`referencePrice`).
+ */
+export function LastRoundPrice({ snap }: { snap: PlayerSnapshot }) {
+  return (
+    <span className="text-xs font-mono text-primary border border-primary/30 rounded-full px-2 py-0.5">
+      last round&apos;s price: <strong>{Math.round(snap.referencePrice * 10) / 10}</strong>
+    </span>
+  )
+}
+
+/**
  * How the current stage works, as a sequence: `step → step → step`.
  *
  * Replaces the paragraph-in-a-banner pattern. Rules copy nobody reads is worse than no

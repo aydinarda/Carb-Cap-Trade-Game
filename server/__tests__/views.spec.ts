@@ -317,3 +317,43 @@ describe('player snapshot carries the penalty', () => {
     expect(playerSnapshot(s, 'P1').penaltyRate).toBe(250)
   })
 })
+
+describe('player snapshot: last round\'s price', () => {
+  it('is the bots\' opening reference in round one, while prevMarketPrice stays null for the RL agents', () => {
+    const s = new Session('auctioning', 1)
+    s.addPlayer('Alice', 'Power & Utilities')
+    s.startYear()
+    const snap = playerSnapshot(s, 'P1')
+    expect(snap.referencePrice).toBe(25)
+    expect(snap.prevMarketPrice).toBe(null)
+  })
+
+  it('is a price the auction accepts: a bid at it wins, a bid at the old default of 10 does not', () => {
+    const s = new Session('auctioning', 1)
+    s.addPlayer('Alice', 'Power & Utilities')
+    s.addPlayer('Bob', 'Power & Utilities')
+    s.startYear()
+    s.submitBid('P1', 50, playerSnapshot(s, 'P1').referencePrice)
+    s.submitBid('P2', 50, 10)
+    s.closeCapStage()
+    expect(playerSnapshot(s, 'P1').you.auctionAward).toBe(50)
+    expect(playerSnapshot(s, 'P2').you.auctionAward).toBe(0)
+  })
+
+  it('follows the host\'s penalty and opening fraction, and the last close once a round has traded', () => {
+    const s = new Session('grandfathering', 1, { market: { penaltyRate: 200, openingReferenceFraction: 0.3 } })
+    s.addPlayer('Alice', 'Power & Utilities')
+    s.addPlayer('Bob', 'Transport')
+    s.startYear()
+    expect(playerSnapshot(s, 'P1').referencePrice).toBe(60)
+    s.closeCapStage()
+    s.openTrade()
+    s.placeOrder('P1', 'sell', 5, 42)
+    s.placeOrder('P2', 'buy', 5, 42)
+    s.closeTrade()
+    s.advanceYear()
+    const snap = playerSnapshot(s, 'P1')
+    expect(snap.referencePrice).toBe(42)
+    expect(snap.prevMarketPrice).toBe(42)
+  })
+})

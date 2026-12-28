@@ -895,6 +895,15 @@ export interface PlayerSnapshot {
   sectorAverage: number | null
   /** Previous settled year's discovered market price (VWAP) — a price signal. */
   prevMarketPrice: number | null
+  /**
+   * What the screen calls "last round's price": `prevMarketPrice`, and in the first round, when
+   * there is none, the opening reference the bots start from (`Session.openingReference`, 25).
+   * Without it a student opened round one with no price at all while the bots had one.
+   *
+   * A field of its own, not a fallback inside `prevMarketPrice`: the RL agents read that one, and
+   * whether it is null, as inputs they were trained on.
+   */
+  referencePrice: number
   /** Live order-book market (visible during trade and once settled). */
   market: MarketView | null
   classAggregate: ClassAggregate | null
