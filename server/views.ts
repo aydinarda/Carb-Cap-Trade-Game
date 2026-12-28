@@ -19,6 +19,8 @@ import type {
   IndustryBreakdownRow,
   LeaderboardRow,
   MarketView,
+  MyOrder,
+  Order,
   PlayerHistoryYear,
   PlayerSnapshot,
   PublicPlayerInfo,
@@ -377,6 +379,33 @@ export interface SharedPlayerView {
   leaderboard: LeaderboardRow[] | null
   prevMarketPrice: number | null
   referencePrice: number
+  /** This round's orders by company, in one pass over the book. Empty outside the trade stage. */
+  ordersByPlayer: Map<string, Order[]>
+}
+
+/** How many filled or cancelled orders a company's screen keeps listing. Open ones are all sent. */
+const MAX_CLOSED_ORDERS = 20
+
+function groupByPlayer(orders: Order[]): Map<string, Order[]> {
+  const out = new Map<string, Order[]>()
+  for (const o of orders) {
+    const own = out.get(o.playerId)
+    if (own) own.push(o)
+    else out.set(o.playerId, [o])
+  }
+  return out
+}
+
+/** Newest first: every open order, and the last MAX_CLOSED_ORDERS that are not. */
+function ownOrders(orders: Order[]): MyOrder[] {
+  const out: MyOrder[] = []
+  let closed = 0
+  for (let i = orders.length - 1; i >= 0; i--) {
+    const { playerId: _, ...order } = orders[i]
+    if (order.status !== 'open' && ++closed > MAX_CLOSED_ORDERS) continue
+    out.push(order)
+  }
+  return out
 }
 
 export function sharedPlayerView(session: Session): SharedPlayerView {
@@ -393,6 +422,7 @@ export function sharedPlayerView(session: Session): SharedPlayerView {
     leaderboard: settled ? leaderboard(session) : null,
     prevMarketPrice: session.previousMarketPrice(),
     referencePrice: session.openingReference(),
+    ordersByPlayer: groupByPlayer(record && state.phase === 'trade' ? record.orders : []),
   }
 }
 
@@ -496,6 +526,7 @@ export function playerSnapshot(
       myTrades: record
         ? [...record.trades.filter((t) => t.buyerId === player.id || t.sellerId === player.id)].reverse()
         : [],
+      myOrders: ownOrders(shared.ordersByPlayer.get(player.id) ?? []),
       abatementInForce: record?.abatement[player.id] ?? null,
       abatementCommitted: player.abatementCommitted,
       unabatedExpected: session.unabatedEmission(player.id),

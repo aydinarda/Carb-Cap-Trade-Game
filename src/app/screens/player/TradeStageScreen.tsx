@@ -24,6 +24,7 @@ import { OrderBook, PriceStrip, TradesFeed } from '../../components/game/market'
 import { cn, PALETTE } from '../../components/game/theme'
 import { useGame } from '../../net/GameContext'
 import { FillNotifications } from './FillNotifications'
+import { MyOrdersPanel } from './MyOrdersPanel'
 
 const r1 = (n: number) => Math.round(n * 10) / 10
 
@@ -132,6 +133,9 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
       ? Math.round(((marketPrice - prevPrice) / prevPrice) * 1000) / 10
       : null
 
+  // The fallback covers a client running ahead of a backend that does not send the field yet.
+  const myOrders = snap.you.myOrders ?? []
+
   // The ticket's derived values. `orderValue` doubles as the submit guard: null means the
   // form is not yet a valid order, so the button label and its disabled state cannot
   // disagree about whether there is something to place.
@@ -140,8 +144,8 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
   const orderValue = qty && price && qtyNum > 0 && priceNum > 0 ? r1(qtyNum * priceNum) : null
   // What is still offerable after the asks already resting. The engine enforces this; the
   // ticket only reports it, so a rejected order is never a surprise.
-  const openAsks = (market?.asks ?? [])
-    .filter((o) => o.playerId === snap.you.id)
+  const openAsks = myOrders
+    .filter((o) => o.side === 'sell' && o.status === 'open')
     .reduce((s, o) => s + o.remaining, 0)
   const sellRoom = r1(Math.max(0, held - openAsks))
 
@@ -420,7 +424,8 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
         </section>
         )}
 
-        {/* Order ticket */}
+        {/* Order ticket, and under it what became of every order placed with it */}
+        <div className="flex flex-col gap-4 min-w-0">
         <section className="rounded-xl border border-border bg-card p-4 flex flex-col gap-3">
           <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <h2 className="flex items-center gap-2 text-xs text-muted-foreground font-mono uppercase tracking-wider">
@@ -522,6 +527,8 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
             </Button>
           </form>
         </section>
+        <MyOrdersPanel orders={myOrders} onCancel={(id) => void cancelOrder(id)} />
+        </div>
 
         {/* Order book */}
         <section className="rounded-xl border border-border bg-card p-4 flex flex-col gap-3">

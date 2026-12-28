@@ -98,6 +98,9 @@ export interface Order {
   seq: number // placement order, for time priority
 }
 
+/** One of a company's own orders, as its trade screen lists it. */
+export type MyOrder = Omit<Order, 'playerId'>
+
 export interface Trade {
   id: string
   buyerId: string
@@ -732,12 +735,16 @@ export interface YouView {
   screening: ScreeningNotice | null
   /** Auctioning mode: credits won at the auction. */
   auctionAward: number | null
-  /**
-   * This company's executed trades. Its *open orders* are not carried here — the trade
-   * screen reads them out of `market.bids`/`market.asks` filtered by player id, so a
-   * `myOrders` copy was pure duplicated payload.
-   */
+  /** This company's executed trades, newest first. */
   myTrades: Trade[]
+  /**
+   * This company's orders this round, newest first: every open one, and the last few filled or
+   * cancelled ones. Only while the market is open; empty otherwise.
+   *
+   * Not a copy of `market.bids`/`market.asks`: those carry the best 25 of each side, so an order
+   * with 25 better ones in front of it is still open but appears in neither.
+   */
+  myOrders: MyOrder[]
   /** Installed capacity cutting THIS year's emissions (0..1). */
   abatementInForce: number | null
   /** Everything paid for. Above `abatementInForce` until next year opens. */

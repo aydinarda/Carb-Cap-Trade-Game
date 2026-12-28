@@ -357,3 +357,55 @@ describe('player snapshot: last round\'s price', () => {
     expect(snap.prevMarketPrice).toBe(42)
   })
 })
+
+describe('player snapshot: my orders', () => {
+  function market() {
+    const s = new Session('grandfathering', 1)
+    s.addPlayer('Alice', 'Power & Utilities')
+    s.addPlayer('Bob', 'Heavy Materials')
+    s.startYear()
+    s.closeCapStage()
+    s.openTrade()
+    return s
+  }
+  const mine = (s: Session, id = 'P1') => playerSnapshot(s, id).you.myOrders
+
+  it('still lists an order that 30 better ones pushed out of the book on the wire, and it can be cancelled', () => {
+    const s = market()
+    s.placeOrder('P1', 'buy', 5, 5)
+    for (let i = 0; i < 30; i++) s.placeOrder('P2', 'buy', 1, 6 + i / 10)
+    expect(playerSnapshot(s, 'P1').market!.bids.some((o) => o.playerId === 'P1')).toBe(false)
+    expect(mine(s)).toMatchObject([{ side: 'buy', qty: 5, remaining: 5, price: 5, status: 'open' }])
+    s.cancelOrder('P1', mine(s)[0].id)
+    expect(mine(s)).toMatchObject([{ remaining: 5, status: 'cancelled' }])
+  })
+
+  it('shows how much of an order went through, on both sides', () => {
+    const s = market()
+    s.placeOrder('P1', 'buy', 100, 30)
+    s.placeOrder('P2', 'sell', 80, 30)
+    expect(mine(s)).toMatchObject([{ side: 'buy', qty: 100, remaining: 20, status: 'open' }])
+    expect(mine(s, 'P2')).toMatchObject([{ side: 'sell', qty: 80, remaining: 0, status: 'filled' }])
+  })
+
+  it('sends every open order and only the last 20 closed ones, newest first, without the owner id', () => {
+    const s = market()
+    for (let i = 0; i < 25; i++) {
+      s.placeOrder('P1', 'buy', 1, 5)
+      s.cancelOrder('P1', mine(s)[0].id)
+    }
+    for (let i = 0; i < 25; i++) s.placeOrder('P1', 'buy', 1, 6)
+    const list = mine(s)
+    expect(list.filter((o) => o.status === 'open')).toHaveLength(25)
+    expect(list.filter((o) => o.status === 'cancelled')).toHaveLength(20)
+    expect(list.map((o) => o.seq)).toEqual(list.map((o) => o.seq).sort((a, b) => b - a))
+    expect(list[0]).not.toHaveProperty('playerId')
+  })
+
+  it('is empty outside the trade stage', () => {
+    const s = market()
+    s.placeOrder('P1', 'buy', 5, 5)
+    s.closeTrade()
+    expect(mine(s)).toEqual([])
+  })
+})
