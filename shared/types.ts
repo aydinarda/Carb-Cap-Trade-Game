@@ -968,8 +968,11 @@ export interface ClassAggregate {
 export interface RlModelInfo {
   id: string
   label: string
-  /** The regime it was trained under; it sits out rounds played under any other. Null if unreadable. */
-  mode: CapMode | null
+  /**
+   * The regime it was trained under; it sits out rounds played under any other. `multi` was trained
+   * in games whose regime changes and plays them all. Null if unreadable.
+   */
+  mode: CapMode | 'multi' | null
   /** Which checkpoint of its training run: 'best' or 'final'. */
   checkpoint: string | null
   stepsTrained: number | null

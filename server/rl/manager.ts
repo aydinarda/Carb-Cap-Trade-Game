@@ -6,7 +6,7 @@ import { apply, decode } from './act'
 import { decisionOffsets, RL_STAGE_SCHEDULE, type ScheduleSegment } from './clock'
 import { createMemory, remember, type Memory } from './memory'
 import { getModel, listModels, type LoadedModel, type Policy } from './models'
-import { observe, type FeatureSet, type RlMode, type StepKind } from './observe'
+import { observe, type FeatureSet, type ModelMode, type StepKind } from './observe'
 
 /**
  * Plays the RL agents a host added in the lobby.
@@ -31,6 +31,8 @@ import { observe, type FeatureSet, type RlMode, type StepKind } from './observe'
  * it (see `reconcile`): in the lobby the agent is removed; once the game has started the company
  * cannot leave, so another model trained for the new mode takes over, and the agent's own model
  * returns when the room does. With no model for the mode, the company sits the rounds out.
+ * A `multi` model (2026-12-30) was trained in games whose mode changes: it can be added in any
+ * mode and stays on its own model through every switch, so none of this touches it.
  *
  * rl/live-agent.ts plays the same models over a socket from outside the server, still on the
  * trained 2 s clock.
@@ -68,7 +70,8 @@ interface Agent {
   player: Player
   /** The model the host added. It plays again whenever the room is back in its mode. */
   homeModelId: string
-  mode: RlMode
+  /** What the model playing now was trained for. */
+  mode: ModelMode
   policy: Policy
   /** The observation its model was trained on; set 2 and later make the borrowing choice too. */
   featureSet: FeatureSet
@@ -89,6 +92,9 @@ interface StageClock {
   count: number
   done: boolean
 }
+
+/** Whether a model trained for `mode` plays rounds held under `capMode`. */
+const plays = (mode: ModelMode | null, capMode: CapMode | null) => mode === 'multi' || mode === capMode
 
 interface Room {
   session: Session
@@ -133,7 +139,7 @@ export class RlAgentManager {
     if (!model) throw new GameError('NO_MODEL', 'Unknown agent model.')
     const { info, policy } = model
     if (!policy) throw new GameError('BAD_MODEL', `${info.label} cannot run on this server: ${info.error}`)
-    if (session.state.capMode !== info.mode) {
+    if (!plays(info.mode, session.state.capMode)) {
       throw new GameError(
         'WRONG_MODE',
         `${info.label} was trained for ${info.mode}. Switch the room to ${info.mode} first.`,
@@ -185,7 +191,7 @@ export class RlAgentManager {
 
     for (const agent of [...room.agents]) {
       if (session.state.phase === 'lobby') {
-        if (agent.mode === mode) continue
+        if (plays(agent.mode, mode)) continue
         session.kickPlayer(agent.player.id)
         room.agents.splice(room.agents.indexOf(agent), 1)
         result.removed += 1
@@ -249,7 +255,7 @@ export class RlAgentManager {
     const stage = `${year}:trade`
     let decided = false
     for (const agent of room.agents) {
-      if (!session.state.players.includes(agent.player) || capMode !== agent.mode) continue
+      if (!session.state.players.includes(agent.player) || !plays(agent.mode, capMode)) continue
       const own = agent.clock?.stage === stage ? agent.clock : null
       if (own?.done) continue
       agent.clock = { stage, startedAt: own?.startedAt ?? 0, count: own?.count ?? 0, done: true }
@@ -272,7 +278,7 @@ export class RlAgentManager {
   /** The agent's own model when it fits the mode, otherwise the first runnable model that does. */
   private modelFor(mode: CapMode, homeModelId: string): LoadedModel | null {
     const home = this.source.getModel(homeModelId)
-    if (home?.policy && home.info.mode === mode) return home
+    if (home?.policy && plays(home.info.mode, mode)) return home
     for (const info of this.source.listModels()) {
       if (info.mode !== mode || info.error !== null) continue
       const model = this.source.getModel(info.id)
@@ -282,7 +288,7 @@ export class RlAgentManager {
   }
 
   private seat(agent: Agent, model: LoadedModel) {
-    agent.mode = model.info.mode as RlMode
+    agent.mode = model.info.mode as ModelMode
     agent.policy = model.policy as Policy
     agent.featureSet = model.featureSet
     agent.player.agentModel = model.info.id
@@ -291,7 +297,7 @@ export class RlAgentManager {
   private step(session: Session, agent: Agent, now: number): boolean {
     const { phase, currentYear: year, capMode } = session.state
     // A round under a mode no model was found for is sat out: the policy has never seen one.
-    if (phase === 'lobby' || phase === 'ended' || capMode !== agent.mode) return false
+    if (phase === 'lobby' || phase === 'ended' || !plays(agent.mode, capMode)) return false
 
     // The cap stage: one sealed bid, at the schedule's first slot.
     if (phase === 'cap') {

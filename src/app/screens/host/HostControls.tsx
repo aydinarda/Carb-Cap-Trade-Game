@@ -9,6 +9,7 @@ import type {
   HostSnapshot,
   NuclearClosure,
   RateCut,
+  RlModelInfo,
   SubsidyWindow,
   TechUnlock,
 } from '@shared/types'
@@ -23,6 +24,10 @@ type PickerRoom = Pick<HostSnapshot, 'phase' | 'players' | 'rlModels'>
 
 const agentCount = (n: number) => `${n} RL agent${n === 1 ? '' : 's'}`
 
+/** Whether a model plays rounds held under `capMode`: its own mode, or any for an all-modes one. */
+export const agentPlays = (model: RlModelInfo | undefined, capMode: CapMode | null) =>
+  model !== undefined && (model.mode === 'multi' || model.mode === capMode)
+
 /**
  * What switching to `target` would do to the room's RL agents, or null when nothing. The same rule
  * as `RlAgentManager.reconcile` on the server: the lobby removes agents trained for another mode;
@@ -34,11 +39,13 @@ function agentSwitchNotice(room: PickerRoom | undefined, target: CapMode): strin
   // A server a version behind sends no model list.
   const models = room.rlModels ?? []
   if (room.phase === 'lobby') {
-    const removed = agents.filter((p) => models.find((m) => m.id === p.agentModel)?.mode !== target).length
+    const removed = agents.filter((p) => !agentPlays(models.find((m) => m.id === p.agentModel), target)).length
     return removed > 0 ? `removes ${agentCount(removed)}` : null
   }
   if (models.some((m) => m.mode === target && m.error === null)) return null
-  return `${agentCount(agents.length)} ${agents.length === 1 ? 'sits' : 'sit'} out: no model for this mode`
+  // An all-modes agent keeps playing; the others have no model to hand over to.
+  const idle = agents.filter((p) => !agentPlays(models.find((m) => m.id === p.agentModel), target)).length
+  return idle > 0 ? `${agentCount(idle)} ${idle === 1 ? 'sits' : 'sit'} out: no model for this mode` : null
 }
 
 /** Agents already sitting out the selected mode, because no model was found for it. */
@@ -46,7 +53,7 @@ function idleAgentsNotice(room: PickerRoom | undefined, capMode: CapMode | null)
   const models = room?.rlModels ?? []
   if (!room || room.phase === 'lobby' || capMode === null || models.length === 0) return null
   const idle = room.players.filter(
-    (p) => p.agentModel && models.find((m) => m.id === p.agentModel)?.mode !== capMode,
+    (p) => p.agentModel && !agentPlays(models.find((m) => m.id === p.agentModel), capMode),
   ).length
   return idle > 0
     ? `${agentCount(idle)} ${idle === 1 ? 'is' : 'are'} sitting out: no model trained for ${MODE_LABELS[capMode].label}.`

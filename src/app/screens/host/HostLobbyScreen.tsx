@@ -18,7 +18,7 @@ import { Input } from '../../components/ui/input'
 import { ConnectionDot, IndustryBadge, WarningBanner } from '../../components/game/cards'
 import { BOT_LABELS, MODE_LABELS } from '../../components/game/theme'
 import { useGame } from '../../net/GameContext'
-import { ModePicker, SettingsPanel } from './HostControls'
+import { agentPlays, ModePicker, SettingsPanel } from './HostControls'
 
 const BOT_TYPES: BotType[] = ['compliance', 'marketMaker', 'speculator', 'noise']
 
@@ -58,8 +58,11 @@ export function HostLobbyScreen({ snap }: { snap: HostSnapshot }) {
   }
 
   // A server a version behind sends no model list; treat that as none.
-  const agentModels = snap.rlModels ?? []
-  const runnable = agentModels.filter((m) => m.error === null && m.mode === snap.capMode)
+  // Agents that play every mode first: they stay in the game when the mode changes.
+  const agentModels = [...(snap.rlModels ?? [])].sort(
+    (a, b) => Number(b.mode === 'multi') - Number(a.mode === 'multi'),
+  )
+  const runnable = agentModels.filter((m) => m.error === null && agentPlays(m, snap.capMode))
   const chosenAgent = runnable.find((m) => m.id === agentModel) ?? runnable[0] ?? null
   const brokenAgents = agentModels.filter((m) => m.error !== null)
 
@@ -250,13 +253,13 @@ export function HostLobbyScreen({ snap }: { snap: HostSnapshot }) {
                         const reason =
                           m.error !== null
                             ? 'unavailable'
-                            : m.mode !== snap.capMode
-                              ? `${m.mode ? MODE_LABELS[m.mode].label : 'other mode'} only`
+                            : !agentPlays(m, snap.capMode)
+                              ? `${m.mode && m.mode !== 'multi' ? MODE_LABELS[m.mode].label : 'other mode'} only`
                               : null
                         return (
                           <option key={m.id} value={m.id} disabled={reason !== null}>
                             {m.label}
-                            {reason ? ` — ${reason}` : ''}
+                            {reason ? ` — ${reason}` : m.mode === 'multi' ? ' — all modes' : ''}
                           </option>
                         )
                       })}

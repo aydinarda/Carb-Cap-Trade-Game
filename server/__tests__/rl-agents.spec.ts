@@ -6,9 +6,10 @@ import type { RlModelInfo } from '../../shared/types'
 import { decisionOffsets, FIXED_2S_SCHEDULE, RL_STAGE_SCHEDULE } from '../rl/clock'
 import { RlAgentManager, type ModelSource } from '../rl/manager'
 import { getModel, listModels, modelFromFile, Policy, type LoadedModel } from '../rl/models'
-import { featuresFor, type FeatureSet, type RlMode } from '../rl/observe'
+import { createMemory, remember } from '../rl/memory'
+import { featuresFor, observe, type FeatureSet, type ModelMode, type RlMode } from '../rl/observe'
 import { Session } from '../session'
-import { hostSnapshot } from '../views'
+import { hostSnapshot, playerSnapshot } from '../views'
 
 const f32 = (xs: number[]) => Buffer.from(new Float32Array(xs).buffer).toString('base64')
 const f64 = (xs: number[]) => Buffer.from(new Float64Array(xs).buffer).toString('base64')
@@ -334,7 +335,7 @@ describe('RL agents decide on the stage schedule', () => {
 })
 
 /** A valid model that always holds: zero weights, so its actions are all 0. */
-function zeroModel(id: string, mode: RlMode, set: FeatureSet = 1): LoadedModel {
+function zeroModel(id: string, mode: ModelMode, set: FeatureSet = 1): LoadedModel {
   const features = featuresFor(mode, set).map((f) => f.name)
   const n = features.length
   return modelFromFile(
@@ -428,5 +429,86 @@ describe('RL agents follow the room mode', () => {
     s.advanceYear()
     playRound()
     expect(stats()).toMatchObject({ bids: 2, trades: 45, abatements: 3, errors: 0 })
+  })
+
+  it('an all-modes agent is added once and plays every mode the host switches to', () => {
+    const multi = zeroModel('all-modes', 'multi', 5)
+    expect(multi.info).toMatchObject({ mode: 'multi', error: null })
+    const other = zeroModel('bench-zero', 'benchmarking')
+    const manager = new RlAgentManager(sourceOf(other, multi))
+    const s = new Session('hybrid', 8)
+    s.addBot('compliance')
+    s.addBot('compliance')
+    s.addBot('marketMaker')
+    const [agent] = manager.add(s, multi.info.id)
+
+    // Switching in the lobby does not remove it, and it can be added under any mode.
+    s.setCapMode('grandfathering')
+    expect(manager.reconcile(s)).toEqual({ removed: 0, reseated: 0 })
+    manager.add(s, multi.info.id)
+    expect(manager.statsFor(s)).toHaveLength(2)
+
+    let now = 0
+    const run = (ms: number) => {
+      const end = now + ms
+      while (now < end) {
+        now += 250
+        manager.tick(now)
+      }
+    }
+    s.startYear()
+    let bids = 0
+    const modes: RlMode[] = ['grandfathering', 'benchmarking', 'auctioning', 'hybrid', 'grandfathering']
+    modes.forEach((mode, i) => {
+      if (i > 0) {
+        s.setCapMode(mode)
+        expect(manager.reconcile(s)).toEqual({ removed: 0, reseated: 0 })
+        s.advanceYear()
+      }
+      if (mode === 'auctioning' || mode === 'hybrid') bids += 1
+      run(2_500)
+      s.closeCapStage()
+      s.openTrade()
+      run(51_000)
+      s.closeTrade()
+      run(500)
+      for (const { model, stats } of manager.statsFor(s)) {
+        expect(model).toBe(multi.info.id)
+        expect(stats).toMatchObject({ bids, trades: 15 * (i + 1), abatements: i + 1, errors: 0 })
+      }
+    })
+    expect(agent.agentModel).toBe(multi.info.id)
+  })
+
+  it('tells an all-modes agent which mode is on and for how long, and nothing about the next one', () => {
+    const s = new Session('grandfathering', 9)
+    const { player } = s.addPlayer('Alice', 'Transport')
+    s.addBot('compliance')
+    const mem = createMemory()
+    const read = () => {
+      const snap = playerSnapshot(s, player.id)
+      remember(mem, snap)
+      const rows = observe(snap, mem, 'multi', 'trade', 5).rows
+      return Object.fromEntries(rows.filter((r) => r.feature.group === 'mode').map((r) => [r.feature.name, r.raw]))
+    }
+    const settle = () => {
+      s.closeCapStage()
+      s.openTrade()
+      s.closeTrade()
+    }
+    const on = (mode: RlMode, rounds: number) => ({
+      mode_grandfathering: 0, mode_benchmarking: 0, mode_auctioning: 0, mode_hybrid: 0, [`mode_${mode}`]: 1, rounds_in_mode: rounds,
+    })
+    s.startYear()
+    expect(read()).toEqual(on('grandfathering', 1))
+    settle()
+    s.advanceYear()
+    expect(read()).toEqual(on('grandfathering', 2))
+    settle()
+    s.setCapMode('hybrid')
+    remember(mem, playerSnapshot(s, player.id))
+    expect(mem.mode).toBe('grandfathering')
+    s.advanceYear()
+    expect(read()).toEqual(on('hybrid', 1))
   })
 })

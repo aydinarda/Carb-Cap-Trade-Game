@@ -64,6 +64,9 @@ export interface Memory {
   profitSum: number
   profitSqSum: number
   profitCount: number
+  /** The mode of the last round decided in, and the round it came on. */
+  mode: PlayerSnapshot['capMode']
+  modeSince: number | null
 }
 
 export function createMemory(): Memory {
@@ -80,6 +83,8 @@ export function createMemory(): Memory {
     profitSum: 0,
     profitSqSum: 0,
     profitCount: 0,
+    mode: null,
+    modeSince: null,
   }
 }
 
@@ -157,7 +162,14 @@ export function remember(mem: Memory, snap: PlayerSnapshot): void {
     return
   }
 
-  // A decision snapshot: track the price path within the round.
+  // A decision snapshot. The mode is noted here only: the summary screen shows the host's choice for
+  // the NEXT round as soon as it is made, and that round has not begun.
+  if (mem.mode !== snap.capMode) {
+    mem.mode = snap.capMode
+    mem.modeSince = year
+  }
+
+  // Track the price path within the round.
   if (mem.priceYear !== year) {
     mem.priceYear = year
     mem.yearOpenPrice = null

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { RlModelInfo } from '../../shared/types'
-import { featureSetOf, featuresFor, LATEST_FEATURE_SET, RL_MODES, type FeatureSet, type RlMode } from './observe'
+import { featureSetOf, featuresFor, LATEST_FEATURE_SET, MODEL_MODES, type FeatureSet, type ModelMode } from './observe'
 
 /**
  * Trained RL policies the host can put into a game, read from `server/rl/models/*.json`.
@@ -13,7 +13,7 @@ import { featureSetOf, featuresFor, LATEST_FEATURE_SET, RL_MODES, type FeatureSe
  *
  * A file is only offered when it is safe to run, and otherwise listed with the reason:
  *  - its feature list must match what `./observe.ts` builds for its mode, name for name, in one
- *    of the feature sets (1, or 2 with borrowing), because this folder holds a COPY of the
+ *    of the feature sets, because this folder holds a COPY of the
  *    training code and the two can drift;
  *  - it must reproduce the reference actions Python computed when it was exported.
  */
@@ -24,7 +24,7 @@ export interface ModelFile {
   format: 1
   id: string
   label: string
-  mode: RlMode
+  mode: ModelMode
   /** The observation features the policy was trained on, in vector order. */
   features: string[]
   env: { round_seconds: number; agent_every_seconds: number }
@@ -140,7 +140,7 @@ export function modelFromFile(raw: unknown, fallbackId: string): LoadedModel {
   const id = typeof file.id === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(file.id) ? file.id : fallbackId
   const label =
     typeof file.label === 'string' && file.label.trim() ? file.label.trim().slice(0, LABEL_MAX) : id.slice(0, LABEL_MAX)
-  const mode = RL_MODES.includes(file.mode as RlMode) ? (file.mode as RlMode) : null
+  const mode = MODEL_MODES.includes(file.mode as ModelMode) ? (file.mode as ModelMode) : null
   const info: RlModelInfo = {
     id,
     label,
@@ -161,7 +161,8 @@ export function modelFromFile(raw: unknown, fallbackId: string): LoadedModel {
   const trained = Array.isArray(file.features) ? file.features : []
   const featureSet = featureSetOf(mode, trained)
   // Explain a mismatch against the set the file is closest to in size.
-  const expected = featuresFor(mode, featureSet ?? (trained.length > featuresFor(mode, 1).length ? LATEST_FEATURE_SET : 1)).map((f) => f.name)
+  const latest: FeatureSet = mode === 'multi' ? 5 : LATEST_FEATURE_SET
+  const expected = featuresFor(mode, featureSet ?? (trained.length > featuresFor(mode, 1).length ? latest : 1)).map((f) => f.name)
   if (trained.length !== expected.length) {
     return refuse(
       `trained on ${trained.length} observation features, but this server builds ${expected.length} for ${mode}`,

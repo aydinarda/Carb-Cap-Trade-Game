@@ -33,6 +33,13 @@ import { MEMORY_YEARS, type Memory } from './memory'
 export type RlMode = 'grandfathering' | 'benchmarking' | 'auctioning' | 'hybrid'
 /** Every mode the agent can be trained in — each one its own model. */
 export const RL_MODES: RlMode[] = ['grandfathering', 'benchmarking', 'auctioning', 'hybrid']
+/**
+ * What a model was trained for: one mode, or `multi` — games whose mode the host changes between
+ * rounds. A multi model reads every feature of every mode (the ones the current mode does not have
+ * are 0, as an empty field on the screen) plus which mode is on now, and plays all four.
+ */
+export type ModelMode = RlMode | 'multi'
+export const MODEL_MODES: ModelMode[] = [...RL_MODES, 'multi']
 export type StepKind = 'bid' | 'trade' | 'abate'
 
 export interface Feature {
@@ -41,7 +48,7 @@ export interface Feature {
   /** Where on the snapshot (or in memory) the number comes from — for the table view. */
   source: string
   /** Omitted when the feature exists in every mode. */
-  modes?: RlMode[]
+  modes?: ModelMode[]
   /** The feature set that added it; omitted = 1, the set every shipped model was trained on. */
   since?: FeatureSet
 }
@@ -61,12 +68,13 @@ export interface Feature {
  *      + the profit or loss (2026-11-06): the last round's, its square, and this game's mean
  *      profit and mean squared profit — together the spread of the profits, the risk the
  *      character's ρ weighs.
+ *   5  + the mode on now and how many rounds it has been on — `multi` models only.
  *
  * `LATEST_FEATURE_SET` stays 3 until a model is trained on 4: it is what a model file that
  * names no set is checked against (server/rl/models.ts).
  */
-export type FeatureSet = 1 | 2 | 3 | 4
-export const FEATURE_SETS: FeatureSet[] = [1, 2, 3, 4]
+export type FeatureSet = 1 | 2 | 3 | 4 | 5
+export const FEATURE_SETS: FeatureSet[] = [1, 2, 3, 4, 5]
 export const LATEST_FEATURE_SET: FeatureSet = 3
 
 export interface Cell {
@@ -127,7 +135,7 @@ export function eventFeatureName(key: AnnouncementKey, fact: string): string {
 
 function buildFeatures(): Feature[] {
   const out: Feature[] = []
-  const add = (group: string, name: string, source: string, modes?: RlMode[], since?: FeatureSet) =>
+  const add = (group: string, name: string, source: string, modes?: ModelMode[], since?: FeatureSet) =>
     out.push({ group, name, source, modes, ...(since ? { since } : {}) })
 
   add('step', 'step_bid', 'env: sealed-bid decision', AUCTION)
@@ -290,13 +298,17 @@ function buildFeatures(): Feature[] {
   add('memory', 'profit_mean', "this game's settled rounds: mean profit", undefined, 4)
   add('memory', 'profit_sq_mean', "this game's settled rounds: mean squared profit", undefined, 4)
 
+  // Set 5 — which mode is on, for a model that plays them all. Never which one comes next.
+  for (const m of RL_MODES) add('mode', `mode_${m}`, 'capMode', ['multi'], 5)
+  add('mode', 'rounds_in_mode', 'rounds since this mode came on, this one included', ['multi'], 5)
+
   return out
 }
 
 export const FEATURES: Feature[] = buildFeatures()
 
-const inMode = (mode: RlMode, set: FeatureSet) => (f: Feature) =>
-  (!f.modes || f.modes.includes(mode)) && (f.since ?? 1) <= set
+const inMode = (mode: ModelMode, set: FeatureSet) => (f: Feature) =>
+  (mode === 'multi' || !f.modes || f.modes.includes(mode)) && (f.since ?? 1) <= set
 const BY_MODE = Object.fromEntries(
   FEATURE_SETS.map((set) => [
     set,
@@ -305,17 +317,18 @@ const BY_MODE = Object.fromEntries(
       benchmarking: FEATURES.filter(inMode('benchmarking', set)),
       auctioning: FEATURES.filter(inMode('auctioning', set)),
       hybrid: FEATURES.filter(inMode('hybrid', set)),
+      multi: FEATURES.filter(inMode('multi', set)),
     },
   ]),
-) as Record<FeatureSet, Record<RlMode, Feature[]>>
+) as Record<FeatureSet, Record<ModelMode, Feature[]>>
 
 /** The features one mode's model sees, in vector order — set 1 unless a later one is asked for. */
-export function featuresFor(mode: RlMode, set: FeatureSet = 1): Feature[] {
+export function featuresFor(mode: ModelMode, set: FeatureSet = 1): Feature[] {
   return BY_MODE[set][mode]
 }
 
 /** Which feature set a model trained on these feature names uses; null if none matches. */
-export function featureSetOf(mode: RlMode, names: readonly string[]): FeatureSet | null {
+export function featureSetOf(mode: ModelMode, names: readonly string[]): FeatureSet | null {
   for (const set of FEATURE_SETS) {
     const want = featuresFor(mode, set)
     if (want.length === names.length && want.every((f, i) => f.name === names[i])) return set
@@ -623,11 +636,16 @@ export function computeFeatures(snap: PlayerSnapshot, mem: Memory, step: StepKin
   put('profit_mean', profitMean === null ? 0 : clip(profitMean, -5, 5), profitMean)
   put('profit_sq_mean', profitSqMean === null ? 0 : clip(profitSqMean, 0, 25), profitSqMean)
 
+  // --- mode (set 5) ------------------------------------------------------------------
+  for (const m of RL_MODES) bit(`mode_${m}`, snap.capMode === m)
+  const inModeFor = mem.modeSince === null ? 0 : year - mem.modeSince + 1
+  put('rounds_in_mode', inModeFor / 20, inModeFor)
+
   return cells
 }
 
 /** One mode's observation vector, in `featuresFor(mode)` order, with the raw values alongside. */
-export function observe(snap: PlayerSnapshot, mem: Memory, mode: RlMode, step: StepKind, set: FeatureSet = 1): Observation {
+export function observe(snap: PlayerSnapshot, mem: Memory, mode: ModelMode, step: StepKind, set: FeatureSet = 1): Observation {
   const cells = computeFeatures(snap, mem, step)
   const rows = featuresFor(mode, set).map((feature) => {
     const cell = cells.get(feature.name)
