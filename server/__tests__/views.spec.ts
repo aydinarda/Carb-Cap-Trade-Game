@@ -422,7 +422,7 @@ describe('player snapshot: price chart', () => {
       s.placeOrder(seller, 'sell', 1, price)
       s.placeOrder(buyer, 'buy', 1, price)
     }
-    const bars = () => playerSnapshot(s, buyer).priceBars
+    const bars = () => playerSnapshot(s, buyer).priceChart?.bars
     s.startYear()
     s.closeCapStage()
     s.openTrade()
@@ -439,12 +439,20 @@ describe('player snapshot: price chart', () => {
       [11, 1, 28, 33, 28, 33],
     ])
 
-    // Only while there is a market to look at; the next one's chart goes on from here.
+    expect(hostSnapshot(s).priceChart.bars).toEqual(bars())
+
+    // Between rounds only the host has it; the next market's chart goes on from here.
     s.closeTrade()
-    expect(bars()).toEqual([])
+    expect(bars()).toBeUndefined()
+    expect(hostSnapshot(s).priceChart.bars).toHaveLength(2)
     s.advanceYear()
     s.closeCapStage()
     s.openTrade()
+    expect(bars()).toHaveLength(2)
+
+    // The whole game for everyone at the end.
+    s.closeTrade()
+    s.endGame()
     expect(bars()).toHaveLength(2)
   })
 })

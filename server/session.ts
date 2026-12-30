@@ -137,7 +137,7 @@ export class Session {
    * training. Not part of `GameState`: it is about the screens, not about the game.
    */
   auctionResultUntil: number | null = null
-  /** The players' price chart, across rounds. Screen only, so not part of `GameState` either. */
+  /** The price chart of the whole game. Screen only, so not part of `GameState` either. */
   readonly priceBars: PriceBar[] = []
   /** When this round's market opened (epoch ms). */
   private marketOpenedAt = 0

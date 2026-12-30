@@ -9,6 +9,7 @@ import {
   tradedNetAll,
   windowSum,
 } from '../shared/engine'
+import { gameChart, liveChart } from '../shared/engine/priceBars'
 import type {
   BorrowView,
   ScreeningNotice,
@@ -23,7 +24,7 @@ import type {
   Order,
   PlayerHistoryYear,
   PlayerSnapshot,
-  PriceBar,
+  PriceChartView,
   PublicPlayerInfo,
   ReferendumView,
 } from '../shared/types'
@@ -380,7 +381,7 @@ export interface SharedPlayerView {
   leaderboard: LeaderboardRow[] | null
   prevMarketPrice: number | null
   referencePrice: number
-  priceBars: PriceBar[]
+  priceChart: PriceChartView | null
   /** This round's orders by company, in one pass over the book. Empty outside the trade stage. */
   ordersByPlayer: Map<string, Order[]>
 }
@@ -424,7 +425,12 @@ export function sharedPlayerView(session: Session): SharedPlayerView {
     leaderboard: settled ? leaderboard(session) : null,
     prevMarketPrice: session.previousMarketPrice(),
     referencePrice: session.openingReference(),
-    priceBars: state.phase === 'trade' ? session.priceBars : [],
+    priceChart:
+      state.phase === 'trade'
+        ? liveChart(session.priceBars)
+        : state.phase === 'ended'
+          ? gameChart(session.priceBars)
+          : null,
     ordersByPlayer: groupByPlayer(record && state.phase === 'trade' ? record.orders : []),
   }
 }
@@ -510,7 +516,7 @@ export function playerSnapshot(
         : null,
     prevMarketPrice: shared.prevMarketPrice,
     referencePrice: shared.referencePrice,
-    priceBars: shared.priceBars,
+    priceChart: shared.priceChart,
     market: shared.market,
     classAggregate: shared.classAggregate,
     leaderboard: shared.leaderboard,
@@ -647,6 +653,7 @@ export function hostSnapshot(session: Session): HostSnapshot {
     auctionPrice: record?.auctionPrice ?? null,
     auctionResultMs: session.auctionResultMs(),
     prevMarketPrice: session.previousMarketPrice(),
+    priceChart: state.phase === 'trade' ? liveChart(session.priceBars) : gameChart(session.priceBars),
     market: record ? buildMarketView(record.orders, record.trades) : null,
     playerHistory: buildPlayerHistory(session),
     rlModels: state.phase === 'lobby' || state.phase === 'yearSummary' ? listModels() : [],

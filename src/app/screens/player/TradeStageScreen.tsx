@@ -536,7 +536,7 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
 
         {/* The price so far, small, and the order book under it */}
         <div className="flex flex-col gap-4 min-w-0">
-        {snap.priceBars && <PriceChart bars={snap.priceBars} />}
+        {snap.priceChart && <PriceChart chart={snap.priceChart} />}
         <section className="rounded-xl border border-border bg-card p-4 flex flex-col gap-3">
           <h2 className="flex items-center gap-2 text-xs text-muted-foreground font-mono uppercase tracking-wider">
             <BookOpen size={12} className="text-market" />

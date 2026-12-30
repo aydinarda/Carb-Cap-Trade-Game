@@ -2,6 +2,7 @@ import { AlertTriangle, Flag, Landmark, PartyPopper, Trophy } from 'lucide-react
 import type { PlayerSnapshot } from '@shared/types'
 import { LeaderboardTable, SettlementCard, StatCard } from '../../components/game/cards'
 import { ClassYearChart, EmissionHistoryChart } from '../../components/game/charts'
+import { GamePriceChart } from '../../components/game/PriceChart'
 import { cn } from '../../components/game/theme'
 
 const r1 = (n: number) => Math.round(n * 10) / 10
@@ -104,6 +105,8 @@ export function YearSummaryScreen({ snap }: { snap: PlayerSnapshot }) {
           <LeaderboardTable rows={snap.leaderboard} youId={snap.you.id} />
         </div>
       )}
+
+      {ended && snap.priceChart && <GamePriceChart chart={snap.priceChart} />}
 
       <div className="rounded-xl border border-border bg-card/70 p-5">
         <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mb-3">

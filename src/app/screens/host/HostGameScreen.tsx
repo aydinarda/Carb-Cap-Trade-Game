@@ -21,6 +21,7 @@ import {
   StatCard,
 } from '../../components/game/cards'
 import { MarketTicker, OrderBook, TradesFeed } from '../../components/game/market'
+import { GamePriceChart, PriceChart } from '../../components/game/PriceChart'
 import { PlayerHistoryDialog } from './PlayerHistoryDialog'
 import { ClassYearChart, IndustryBreakdownChart } from '../../components/game/charts'
 import { cn } from '../../components/game/theme'
@@ -258,12 +259,15 @@ export function HostGameScreen({ snap }: { snap: HostSnapshot }) {
               </div>
               <OrderBook market={snap.market} anonymous={false} />
             </div>
-            <div className="rounded-xl border border-border bg-card/70 p-5">
-              <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mb-3">
-                Live trades
-              </div>
-              <div className="max-h-[60vh] overflow-y-auto">
-                <TradesFeed trades={snap.market.trades} anonymous={false} max={40} />
+            <div className="flex flex-col gap-5 min-w-0">
+              {snap.priceChart && <PriceChart chart={snap.priceChart} />}
+              <div className="rounded-xl border border-border bg-card/70 p-5">
+                <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mb-3">
+                  Live trades
+                </div>
+                <div className="max-h-[60vh] overflow-y-auto">
+                  <TradesFeed trades={snap.market.trades} anonymous={false} max={40} />
+                </div>
               </div>
             </div>
           </div>
@@ -300,6 +304,7 @@ export function HostGameScreen({ snap }: { snap: HostSnapshot }) {
       )}
 
       {/* Charts */}
+      {snap.phase !== 'trade' && snap.priceChart && <GamePriceChart chart={snap.priceChart} />}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className="rounded-xl border border-border bg-card/70 p-5">
           <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mb-3">

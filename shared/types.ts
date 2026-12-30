@@ -112,10 +112,16 @@ export interface Trade {
 
 /**
  * One bar (candle) of the price chart: the round, which stretch of the open market it covers
- * (`PRICE_BAR_MS` each, counted from the opening), and the first, highest, lowest and last price.
+ * (`barMs` each, counted from the opening), and the first, highest, lowest and last price.
  * An array rather than an object because all of them go out with every snapshot.
  */
 export type PriceBar = [year: number, slot: number, open: number, high: number, low: number, close: number]
+
+/** The price chart: its bars, oldest first, and how much trading one of them covers. */
+export interface PriceChartView {
+  barMs: number
+  bars: PriceBar[]
+}
 
 /** Live order-book market view (shared by players and host). */
 export interface MarketView {
@@ -923,8 +929,8 @@ export interface PlayerSnapshot {
    * whether it is null, as inputs they were trained on.
    */
   referencePrice: number
-  /** The price chart's last bars, oldest first, earlier rounds included. Empty outside the trade stage. */
-  priceBars: PriceBar[]
+  /** The last minutes of trading in the trade stage, the whole game once it has ended, else null. */
+  priceChart: PriceChartView | null
   /** Live order-book market (visible during trade and once settled). */
   market: MarketView | null
   classAggregate: ClassAggregate | null
@@ -1055,6 +1061,8 @@ export interface HostSnapshot {
   auctionResultMs: number | null
   /** Previous settled year's discovered market price (VWAP) — a price signal. */
   prevMarketPrice: number | null
+  /** What the players' chart shows in the trade stage, the whole game so far in every other one. */
+  priceChart: PriceChartView
   /** Live order-book market. */
   market: MarketView | null
   /** Full year-by-year history per player (host-only). */

@@ -1,7 +1,7 @@
 import { buildMarketView, clearAuction, matchOrder, round1 } from '@shared/engine'
 import { cancelOrder } from '@shared/engine/orderBook'
 import type { AuctionBid, AuctionStep } from '@shared/engine/auction'
-import { addPrice } from '@shared/engine/priceBars'
+import { addPrice, liveChart } from '@shared/engine/priceBars'
 import type { EnergyCrisis, Order, OrderSide, PlayerSnapshot, PriceBar, TechUnlock, Trade } from '@shared/types'
 
 /**
@@ -181,7 +181,7 @@ export class PracticeGame {
       sectorBenchmark: real.capMode === 'hybrid' ? this.free * 2 : null,
       sectorAverage: null,
       prevMarketPrice: null,
-      priceBars: this.phase === 'trade' ? [...this.priceBars] : [],
+      priceChart: this.phase === 'trade' ? liveChart(this.priceBars) : null,
       market: this.phase === 'trade' ? buildMarketView(this.orders, this.trades) : null,
       classAggregate: null,
       leaderboard: null,
