@@ -1905,3 +1905,33 @@ describe('technology breakthrough', () => {
     expect(() => s.announceTech({ cap: 1.5 })).toThrow(/between 0 and 1/)
   })
 })
+
+describe('switching the cap mode between years', () => {
+  const settle = (s: Session) => {
+    s.closeCapStage()
+    s.openTrade()
+    s.closeTrade()
+  }
+
+  it('hands out free credits in grandfathering after a game that opened in auctioning', () => {
+    const s = auctioning()
+    s.addPlayer('Alice', 'Transport')
+    s.addPlayer('Bob', 'Heavy Materials')
+    s.startYear()
+    expect(s.state.freeCreditLimit).toBe(0)
+    settle(s)
+    s.setCapMode('grandfathering')
+    s.advanceYear()
+
+    const limit = CAP_MECHANISMS.grandfathering.computeFreeCreditLimit(s.state.players, s.state.config)
+    expect(s.state.freeCreditLimit).toBe(limit)
+    const free = Object.values(s.currentYearRecord()!.freeAllocation).reduce((a, b) => a + b, 0)
+    expect(free).toBeCloseTo(limit * cumulativeCapFactor(s.state.config, s.state.currentYear), 0)
+  })
+
+  it('leaves the limit unset in the lobby, where startYear derives it', () => {
+    const s = auctioning()
+    s.setCapMode('grandfathering')
+    expect(s.state.freeCreditLimit).toBeNull()
+  })
+})

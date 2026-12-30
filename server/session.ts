@@ -1193,6 +1193,11 @@ export class Session {
   setCapMode(mode: CapMode) {
     this.requirePhase('lobby', 'yearSummary')
     this.state.capMode = mode
+    // `startYear` derives the class-wide limit from the mode the game opened in, and auctioning's
+    // is 0: a game that then moved to grandfathering handed out no free credits at all.
+    if (this.state.freeCreditLimit !== null) {
+      this.state.freeCreditLimit = this.mechanism.computeFreeCreditLimit(this.state.players, this.state.config)
+    }
   }
 
   updateSettings(settings: {
