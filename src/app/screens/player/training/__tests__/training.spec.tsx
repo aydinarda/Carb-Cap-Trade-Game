@@ -107,12 +107,13 @@ describe.each(MODES)('the training under %s', (mode) => {
   const real = lobby(mode)
   const steps = tourSteps(real.usesAuction)
 
-  it('finds what each step points at on the real screen, in at most seven words', () => {
+  it('finds what each step points at on the real screen, in a few words', () => {
     const game = new PracticeGame(real)
     for (const step of steps) {
       step.enter?.(game)
       const text = step.text(game.snapshot())
-      expect(text.split(/\s+/).length, `${step.id}: ${text}`).toBeLessThanOrEqual(7)
+      // Seven words, but for the first: it says why the student is buying at all.
+      expect(text.split(/\s+/).length, `${step.id}: ${text}`).toBeLessThanOrEqual(step.id === 'need' ? 16 : 7)
       expect(text).not.toMatch(/NaN|undefined/)
       if (step.target !== null) expect(screenOf(game), step.id).toContain(`data-tour="${step.target}"`)
       act(game, step.id, real.referencePrice)

@@ -4,6 +4,7 @@ import type { PracticeGame } from './practice'
 /**
  * The training, tap by tap. The student does each thing on the real screen; the bubble only points
  * at it. Keep a bubble to seven words (pinned in the tests): if a step needs reading, it is wrong.
+ * The first one is longer on purpose: it says why the student is buying at all.
  */
 export interface TourStep {
   id: string
@@ -33,7 +34,7 @@ const AUCTION: TourStep[] = [
     id: 'need',
     target: 'auction-need',
     until: 'tap',
-    text: (s) => `You need ${gapOf(s)} credits. Price: about ${Math.round(s.referencePrice * 10) / 10}`,
+    text: () => 'In the auction, you need this many tonnes at about this price to avoid a penalty',
   },
   { id: 'sweep', target: 'add-step', until: 'click', text: () => 'Add a second, cheaper bid: a sweep' },
   { id: 'bid', target: 'submit-bid', until: 'bid', text: () => 'Send your bid' },

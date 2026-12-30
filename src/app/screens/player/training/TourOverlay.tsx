@@ -15,7 +15,7 @@ interface Box {
 /** Air between the thing pointed at and the edge of the light on it. */
 const PAD = 8
 /** Room a bubble needs above or below the light, its gap included. */
-const BUBBLE_H = 104
+const BUBBLE_H = 128
 const BUBBLE_W = 288
 const EDGE = 12
 /** The bar with Skip, kept clear when a step is scrolled into view. */
