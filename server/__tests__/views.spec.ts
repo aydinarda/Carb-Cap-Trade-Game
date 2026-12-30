@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_GAME_CONFIG } from '../../shared/config'
 import { expectedEmission, round1, tradedNet } from '../../shared/engine'
 import type { PlayerHistoryYear } from '../../shared/types'
@@ -407,5 +407,44 @@ describe('player snapshot: my orders', () => {
     s.placeOrder('P1', 'buy', 5, 5)
     s.closeTrade()
     expect(mine(s)).toEqual([])
+  })
+})
+
+describe('player snapshot: price chart', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('groups trades into bars of 3 s, counted from when the market opens on the screens', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 1_000_000 })
+    const s = new Session('grandfathering', 1)
+    const seller = s.addPlayer('Alice', 'Power & Utilities').player.id
+    const buyer = s.addPlayer('Bob', 'Transport').player.id
+    const trade = (price: number) => {
+      s.placeOrder(seller, 'sell', 1, price)
+      s.placeOrder(buyer, 'buy', 1, price)
+    }
+    const bars = () => playerSnapshot(s, buyer).priceBars
+    s.startYear()
+    s.closeCapStage()
+    s.openTrade()
+    s.auctionResultUntil = Date.now() + 7000
+    expect(bars()).toEqual([])
+
+    vi.advanceTimersByTime(8000)
+    trade(30)
+    trade(28)
+    vi.advanceTimersByTime(3000)
+    trade(33)
+    expect(bars()).toEqual([
+      [11, 0, 30, 30, 28, 28],
+      [11, 1, 28, 33, 28, 33],
+    ])
+
+    // Only while there is a market to look at; the next one's chart goes on from here.
+    s.closeTrade()
+    expect(bars()).toEqual([])
+    s.advanceYear()
+    s.closeCapStage()
+    s.openTrade()
+    expect(bars()).toHaveLength(2)
   })
 })

@@ -21,6 +21,7 @@ import { Slider } from '../../components/ui/slider'
 import { ComplianceStrip, Sparkline, StatCard } from '../../components/game/cards'
 import { EmissionHistoryChart } from '../../components/game/charts'
 import { OrderBook, PriceStrip, TradesFeed } from '../../components/game/market'
+import { PriceChart } from '../../components/game/PriceChart'
 import { cn, PALETTE } from '../../components/game/theme'
 import { useGame } from '../../net/GameContext'
 import { FillNotifications } from './FillNotifications'
@@ -125,8 +126,9 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
       : `not enough headroom — capped at ${Math.round(maxAbate * 100)}%`
     : undefined
 
-  // The market's recent prints, oldest first — the sparkline beside the price.
-  const priceSeries = (market?.trades ?? []).map((t) => t.price).slice(-24)
+  // The market's recent prints, oldest first — the sparkline beside the price. The tape itself
+  // comes newest first.
+  const priceSeries = (market?.trades ?? []).slice(0, 24).map((t) => t.price).reverse()
   const prevPrice = snap.referencePrice
   const priceChange =
     marketPrice !== null && prevPrice > 0
@@ -532,7 +534,9 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
         <MyOrdersPanel orders={myOrders} onCancel={(id) => void cancelOrder(id)} />
         </div>
 
-        {/* Order book */}
+        {/* The price so far, small, and the order book under it */}
+        <div className="flex flex-col gap-4 min-w-0">
+        {snap.priceBars && <PriceChart bars={snap.priceBars} />}
         <section className="rounded-xl border border-border bg-card p-4 flex flex-col gap-3">
           <h2 className="flex items-center gap-2 text-xs text-muted-foreground font-mono uppercase tracking-wider">
             <BookOpen size={12} className="text-market" />
@@ -549,6 +553,7 @@ export function TradeStageScreen({ snap }: { snap: PlayerSnapshot }) {
             <p className="text-xs text-muted-foreground font-mono">market not open</p>
           )}
         </section>
+        </div>
       </div>
 
       {/* --- history and the live tape ------------------------------------------- */}

@@ -1,7 +1,8 @@
 import { buildMarketView, clearAuction, matchOrder, round1 } from '@shared/engine'
 import { cancelOrder } from '@shared/engine/orderBook'
 import type { AuctionBid, AuctionStep } from '@shared/engine/auction'
-import type { EnergyCrisis, Order, OrderSide, PlayerSnapshot, TechUnlock, Trade } from '@shared/types'
+import { addPrice } from '@shared/engine/priceBars'
+import type { EnergyCrisis, Order, OrderSide, PlayerSnapshot, PriceBar, TechUnlock, Trade } from '@shared/types'
 
 /**
  * The game the training is played on: one company, a handful of made-up rivals, no server.
@@ -57,6 +58,7 @@ export class PracticeGame {
   private eventsOn = false
   private readonly orders: Order[] = []
   private readonly trades: Trade[] = []
+  private readonly priceBars: PriceBar[] = []
   private seq = 0
   private readonly you: string
   private readonly planned: number
@@ -92,6 +94,8 @@ export class PracticeGame {
     }
     const { trades } = matchOrder(this.orders, order, () => `t${this.trades.length + 1}-${++this.seq}`)
     this.trades.push(...trades)
+    // No clock in here: every trade is a bar of its own.
+    for (const t of trades) addPrice(this.priceBars, YEAR, this.priceBars.length, t.price)
   }
 
   submitBid(steps: AuctionStep[]) {
@@ -177,6 +181,7 @@ export class PracticeGame {
       sectorBenchmark: real.capMode === 'hybrid' ? this.free * 2 : null,
       sectorAverage: null,
       prevMarketPrice: null,
+      priceBars: this.phase === 'trade' ? [...this.priceBars] : [],
       market: this.phase === 'trade' ? buildMarketView(this.orders, this.trades) : null,
       classAggregate: null,
       leaderboard: null,

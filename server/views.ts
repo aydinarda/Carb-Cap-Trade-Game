@@ -23,6 +23,7 @@ import type {
   Order,
   PlayerHistoryYear,
   PlayerSnapshot,
+  PriceBar,
   PublicPlayerInfo,
   ReferendumView,
 } from '../shared/types'
@@ -379,6 +380,7 @@ export interface SharedPlayerView {
   leaderboard: LeaderboardRow[] | null
   prevMarketPrice: number | null
   referencePrice: number
+  priceBars: PriceBar[]
   /** This round's orders by company, in one pass over the book. Empty outside the trade stage. */
   ordersByPlayer: Map<string, Order[]>
 }
@@ -422,6 +424,7 @@ export function sharedPlayerView(session: Session): SharedPlayerView {
     leaderboard: settled ? leaderboard(session) : null,
     prevMarketPrice: session.previousMarketPrice(),
     referencePrice: session.openingReference(),
+    priceBars: state.phase === 'trade' ? session.priceBars : [],
     ordersByPlayer: groupByPlayer(record && state.phase === 'trade' ? record.orders : []),
   }
 }
@@ -507,6 +510,7 @@ export function playerSnapshot(
         : null,
     prevMarketPrice: shared.prevMarketPrice,
     referencePrice: shared.referencePrice,
+    priceBars: shared.priceBars,
     market: shared.market,
     classAggregate: shared.classAggregate,
     leaderboard: shared.leaderboard,

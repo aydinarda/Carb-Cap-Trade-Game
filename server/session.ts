@@ -47,6 +47,7 @@ import {
   voteDraw,
   type Rng,
 } from '../shared/engine'
+import { addPrice, PRICE_BAR_MS } from '../shared/engine/priceBars'
 import { EMPTY_BOOK, replayStockYear, screenRound, stockSignals, type StockBook } from '../shared/engine/screening'
 import type {
   BotType,
@@ -62,6 +63,7 @@ import type {
   Order,
   OrderSide,
   Player,
+  PriceBar,
   PlayerProfile,
   ScreeningEntry,
   YearRecord,
@@ -135,6 +137,10 @@ export class Session {
    * training. Not part of `GameState`: it is about the screens, not about the game.
    */
   auctionResultUntil: number | null = null
+  /** The players' price chart, across rounds. Screen only, so not part of `GameState` either. */
+  readonly priceBars: PriceBar[] = []
+  /** When this round's market opened (epoch ms). */
+  private marketOpenedAt = 0
 
   /**
    * `override` is a deep-partial patch onto the shipped defaults — the entire interface a
@@ -1603,6 +1609,7 @@ export class Session {
   openTrade() {
     this.requirePhase('reveal')
     this.state.phase = 'trade'
+    this.marketOpenedAt = Date.now()
   }
 
   /** How much longer the auction's result stays on screen; null when it is not showing. */
@@ -2112,6 +2119,12 @@ export class Session {
     }
     const { trades } = matchOrder(record.orders, order, () => nanoid(8), this.blockedPair)
     record.trades.push(...trades)
+    if (trades.length > 0) {
+      // Counted from when trading starts on the screens: after an auction, once its result is gone.
+      const start = Math.max(this.marketOpenedAt, this.auctionResultUntil ?? 0)
+      const slot = Math.max(0, Math.floor((Date.now() - start) / PRICE_BAR_MS))
+      for (const t of trades) addPrice(this.priceBars, record.year, slot, t.price)
+    }
 
     // Only the fills just produced — O(fills), never a rescan of the tape, which reaches
     // thousands within a year. Catches both directions: the reserve's own marketable ask,
