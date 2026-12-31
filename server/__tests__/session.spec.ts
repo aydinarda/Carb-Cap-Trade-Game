@@ -1012,6 +1012,86 @@ describe('market-cornering screening (only the host acts on it)', () => {
     expect(s.screeningPenalize('P2').charged).toBeCloseTo(round1(r.openProfit * 4), 0)
   })
 
+  describe('what the company itself is told', () => {
+    /** Bob stocks up from Alice at the auction price: only the stock ledger lists him, the one-round screen never does. */
+    const stocking = (over?: DeepPartial<GameConfig>) => {
+      const s = auctioning(1, over)
+      s.addBot('marketMaker')
+      s.startYear()
+      s.submitBid('P1', s.currentYearRecord()!.regulatorPool, 30)
+      s.closeCapStage()
+      s.openTrade()
+      s.placeOrder('P1', 'sell', 1000, 30)
+      return s
+    }
+    const told = (s: Session, id = 'P2') => playerSnapshot(s, id).you.investigation
+
+    it('says it is under investigation the moment it buys past the limit, not only at the close', () => {
+      const s = stocking()
+      expect(told(s)).toBeNull()
+      s.placeOrder('P2', 'buy', 1000, 30)
+      const n = told(s)!
+      expect(row(s, 'P2').color).toBe('red')
+      expect(n).toMatchObject({ level: 'red', stockpiling: true, limit: 1.3, penalties: 0, latest: null, reasons: [] })
+      expect(n.held).toBe(s.creditsHeld('P2'))
+      expect(n.need).toBe(s.plannedEmission('P2'))
+      expect(n.over).toBe(s.screeningTakeable('P2'))
+      // Nobody else hears of it: neither the seller nor a pure trader.
+      expect(told(s, 'P1')).toBeNull()
+      expect(told(s, 'P3')).toBeNull()
+      // The signal the RL agents were trained on has not moved.
+      expect(playerSnapshot(s, 'P2').you.screening).toBeNull()
+    })
+
+    it('says what a penalty took, though the company is off the list the same moment', () => {
+      const s = stocking()
+      s.placeOrder('P2', 'buy', 1000, 30)
+      const before = s.creditsHeld('P2')
+      const { qty, price } = s.screeningPenalize('P2')
+      expect(qty).toBeGreaterThan(0)
+      expect(row(s, 'P2').color).toBe('none')
+      const n = told(s)!
+      expect(n).toMatchObject({ level: null, penalties: 1, takenTotal: qty, chargedTotal: 0 })
+      expect(n.latest).toEqual({ qty, price, profit: 0, charged: 0 })
+      expect(n.held).toBeCloseTo(round1(before - qty), 1)
+      // On its screen through the year summary and the next round, then only in the totals.
+      s.closeTrade()
+      expect(told(s)!.latest).not.toBeNull()
+      s.advanceYear()
+      expect(told(s)!.latest).not.toBeNull()
+      s.closeCapStage()
+      s.openTrade()
+      s.closeTrade()
+      s.advanceYear()
+      expect(told(s)).toMatchObject({ latest: null, penalties: 1, takenTotal: qty })
+    })
+
+    it('says what it was charged for the profit, also after the game has ended', () => {
+      const s = cornered()
+      const n = told(s)!
+      expect(n.level).not.toBeNull()
+      expect(n.reasons.join(' ')).toMatch(/resold 600 t/)
+      expect(n.charge).toBeCloseTo(firstProfit(s) * 4, 0)
+      expect(n.over).toBe(0) // the year is settled: nothing can be taken until the market opens again
+      s.endGame()
+      expect(told(s)).toBeNull()
+      const { profit, charged } = s.screeningPenalize('P2')
+      expect(told(s)).toMatchObject({ level: null, chargedTotal: charged, latest: { qty: 0, profit, charged } })
+    })
+
+    it('is silent once the instructor clears the company, and with screening off', () => {
+      const s = stocking()
+      s.placeOrder('P2', 'buy', 1000, 30)
+      s.closeTrade()
+      expect(told(s)).not.toBeNull()
+      s.screeningClear('P2')
+      expect(told(s)).toBeNull()
+      const off = stocking({ screening: { enabled: false } })
+      off.placeOrder('P2', 'buy', 1000, 30)
+      expect(told(off)).toBeNull()
+    })
+  })
+
   it('does nothing when switched off', () => {
     const off = cornered({ screening: { enabled: false } })
     expect(off.state.screening).toEqual({})

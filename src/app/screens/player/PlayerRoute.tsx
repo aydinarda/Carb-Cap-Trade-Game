@@ -1,4 +1,4 @@
-import { CircleHelp, Eye, LogOut, ScanSearch, ShieldAlert, ShieldCheck, User, WifiOff } from 'lucide-react'
+import { CircleHelp, Eye, LogOut, ShieldAlert, ShieldCheck, User, WifiOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { PlayerSnapshot } from '@shared/types'
 import { useGame } from '../../net/GameContext'
@@ -6,6 +6,7 @@ import { AnnouncementsPanel, PhaseBadge } from '../../components/game/cards'
 import { cn, EcoDots, GameTitle } from '../../components/game/theme'
 import { CapStageScreen } from './CapStageScreen'
 import { EmissionsRevealScreen } from './EmissionsRevealScreen'
+import { InvestigationBanner } from './InvestigationBanner'
 import { JoinScreen } from './JoinScreen'
 import { LobbyScreen } from './LobbyScreen'
 import { ReferendumPanel } from './ReferendumPanel'
@@ -166,7 +167,7 @@ export function PlayerShell({
         {/* Above the body, in every phase. A subsidy starting in two rounds changes what a
             company should bid at the auction, and the cap stage does not render the
             abatement card these used to live inside. */}
-        {snap.you.screening && <ScreeningBanner notice={snap.you.screening} />}
+        <InvestigationBanner snap={snap} />
         <AnnouncementsPanel snap={snap} />
         {/* Above the year summary while the class talks and votes, and with its result after. */}
         <ReferendumPanel snap={snap} />
@@ -200,34 +201,6 @@ function ComplianceBadge({ snap }: { snap: PlayerSnapshot }) {
       {short ? <ShieldAlert size={12} /> : <ShieldCheck size={12} />}
       {short ? `Short ${gap}` : 'Compliant'}
     </span>
-  )
-}
-
-/**
- * "You are under screening": the regulator's market-cornering screen flagged this company. It
- * says why, and what the instructor may do about it — nothing happens automatically.
- */
-function ScreeningBanner({ notice }: { notice: NonNullable<PlayerSnapshot['you']['screening']> }) {
-  return (
-    <div className="mb-4 rounded-xl border border-accent/50 bg-accent/10 p-4 flex gap-3">
-      <ScanSearch size={18} className="text-accent shrink-0 mt-0.5" />
-      <div className="flex flex-col gap-1 text-sm">
-        <strong className="text-accent">You are under screening</strong>
-        <span className="text-muted-foreground">The regulator is reviewing your trading for cornering the market:</span>
-        <ul className="list-disc pl-5 text-xs text-muted-foreground">
-          {notice.reasons.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
-        <span className="text-xs text-muted-foreground">
-          The instructor may take back what you hold above {notice.keepMultiple}× your planned emission and
-          sell it to the market at a fair price, and charge back any profit you made selling credits you bought
-          beyond that, plus a fine.
-          {notice.penalized > 0 && <> {notice.penalized.toLocaleString()} t has been taken back so far.</>}
-          {notice.charged > 0 && <> You have been charged €{Math.round(notice.charged).toLocaleString()} (extra profit returned plus a fine).</>}
-        </span>
-      </div>
-    </div>
   )
 }
 

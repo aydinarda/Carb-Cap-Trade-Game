@@ -599,7 +599,8 @@ function ScreeningPanel({ snap }: { snap: HostSnapshot }) {
       <p className="text-[11px] text-muted-foreground font-mono mb-3">
         Red = should be penalised · yellow = watch. Measured on stock each company bought above its need and the extra
         profit it made selling it. Penalize returns that profit plus the fine on it, in any phase; while the market is
-        open it also takes back holdings above the cap. Market makers and speculators are exempt.
+        open it also takes back holdings above the cap. Market makers and speculators are exempt. A company in yellow or
+        red is told it is under investigation (Clear ends that), and a penalized one what was taken.
       </p>
       {rows.length === 0 ? (
         <p className="text-xs text-muted-foreground font-mono">Screening is off, or the game has not started.</p>

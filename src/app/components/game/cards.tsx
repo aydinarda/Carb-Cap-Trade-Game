@@ -325,9 +325,12 @@ export function AllocationCard({
 export function SettlementCard({
   settlement,
   scoreTotal,
+  authorityCharges = 0,
 }: {
   settlement: PlayerSettlement
   scoreTotal: number
+  /** Screening penalties charged so far: in the total, in no year's cost. */
+  authorityCharges?: number
 }) {
   const noPenalty = settlement.penaltyCost === 0 && settlement.carriedPenaltyCost === 0
   return (
@@ -382,6 +385,12 @@ export function SettlementCard({
       <div className="text-xs font-mono text-muted-foreground mt-2 pt-2 border-t border-border">
         Total cost so far: <span className="text-foreground font-bold">{scoreTotal}</span>{' '}
         (your bill — the leaderboard scores it against your own optimum)
+        {authorityCharges > 0 && (
+          <div>
+            of which charged by the authority:{' '}
+            <span className="text-destructive">{authorityCharges.toLocaleString()}</span>
+          </div>
+        )}
       </div>
     </div>
   )

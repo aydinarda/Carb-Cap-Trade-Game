@@ -195,6 +195,7 @@ export class PracticeGame {
         auctionBid: this.bid,
         borrow: null,
         screening: null,
+        investigation: null,
         auctionAward: this.award,
         myTrades: this.trades.filter(mine).reverse(),
         myOrders: this.orders

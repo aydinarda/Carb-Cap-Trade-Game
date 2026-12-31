@@ -10,8 +10,10 @@ import {
   windowSum,
 } from '../shared/engine'
 import { gameChart, liveChart } from '../shared/engine/priceBars'
+import type { StockBook } from '../shared/engine/screening'
 import type {
   BorrowView,
+  InvestigationNotice,
   ScreeningNotice,
   ScreeningRow,
   ClassAggregate,
@@ -76,7 +78,7 @@ function borrowView(
   }
 }
 
-/** What a company under screening is told about it; null when it is not under screening. */
+/** The one-round screen's notice, which the RL agents observe; null when the company is not flagged by it. */
 function screeningNotice(session: Session, playerId: string): ScreeningNotice | null {
   if (!session.isUnderScreening(playerId)) return null
   const entry = session.state.screening[playerId]
@@ -85,6 +87,55 @@ function screeningNotice(session: Session, playerId: string): ScreeningNotice | 
     penalized: round1(entry.penalties.reduce((a, x) => a + x.qty, 0)),
     keepMultiple: session.state.config.screening.keepMultiple,
     charged: round1(entry.penalties.reduce((a, x) => a + (x.charged ?? 0), 0)),
+  }
+}
+
+/**
+ * What the company's own screen tells it: that it is under investigation, from the moment the
+ * instructor's list shows it yellow or red (or the one-round screen flags it) and not only at the
+ * round's close, and what a penalty took. Null when there is nothing to tell.
+ *
+ * A company the instructor cleared is not told it is under investigation, whatever its colour.
+ */
+function investigationNotice(
+  session: Session,
+  player: Session['state']['players'][number],
+  books: Record<string, StockBook> | null,
+): InvestigationNotice | null {
+  if (!books || isPureTrader(player)) return null
+  const { state } = session
+  const cfg = state.config.screening
+  const entry = state.screening[player.id]
+  const book = books[player.id]
+  // Nearly every company, on every flush: never listed, no stock bought above its need, no profit from it.
+  if (!entry && !(book && (book.excess > 0 || book.realized > 0))) return null
+  const flagged = session.isUnderScreening(player.id)
+  const signals = session.screeningSignals(player.id, books)
+  const closed = state.phase === 'ended' || entry?.status === 'cleared'
+  const level = closed ? null : signals.color !== 'none' ? signals.color : flagged ? 'yellow' : null
+  const penalties = entry?.penalties ?? []
+  if (level === null && penalties.length === 0) return null
+  const settled = state.phase === 'yearSummary' || state.phase === 'ended'
+  const last = penalties.at(-1)
+  const profit = session.screeningOpenProfit(player.id, books)
+  return {
+    level,
+    held: session.creditsHeld(player.id),
+    need: session.plannedEmission(player.id),
+    limit: cfg.keepMultiple,
+    over: settled ? 0 : session.screeningTakeable(player.id),
+    stockpiling: signals.excessRatio > 0 && signals.excessRatio >= cfg.yellowExcess,
+    profit: round1(profit),
+    charge: profit > 0.5 ? round1(profit * (1 + cfg.fineMultiple)) : 0,
+    fineMultiple: cfg.fineMultiple,
+    reasons: flagged ? entry.reasons : [],
+    penalties: penalties.length,
+    takenTotal: round1(penalties.reduce((a, x) => a + x.qty, 0)),
+    chargedTotal: round1(penalties.reduce((a, x) => a + (x.charged ?? 0), 0)),
+    latest:
+      last && state.currentYear - last.year < cfg.holdRounds
+        ? { qty: last.qty, price: last.price, profit: last.profit ?? 0, charged: last.charged ?? 0 }
+        : null,
   }
 }
 
@@ -384,6 +435,8 @@ export interface SharedPlayerView {
   priceChart: PriceChartView | null
   /** This round's orders by company, in one pass over the book. Empty outside the trade stage. */
   ordersByPlayer: Map<string, Order[]>
+  /** The screening's stock ledger as it stands now; null while there is no screening. */
+  stockBooks: Record<string, StockBook> | null
 }
 
 /** How many filled or cancelled orders a company's screen keeps listing. Open ones are all sent. */
@@ -432,6 +485,7 @@ export function sharedPlayerView(session: Session): SharedPlayerView {
           ? gameChart(session.priceBars)
           : null,
     ordersByPlayer: groupByPlayer(record && state.phase === 'trade' ? record.orders : []),
+    stockBooks: state.config.screening.enabled && state.phase !== 'lobby' ? session.stockBooksNow() : null,
   }
 }
 
@@ -530,6 +584,7 @@ export function playerSnapshot(
       auctionBid: record?.auctionBid[player.id] ?? null,
       borrow: borrowView(session, player, record),
       screening: screeningNotice(session, player.id),
+      investigation: investigationNotice(session, player, shared.stockBooks),
       auctionAward:
         record && record.auctionPrice !== null
           ? (record.regulatorGranted[player.id] ?? 0)

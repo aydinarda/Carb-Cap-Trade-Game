@@ -664,6 +664,38 @@ export interface ScreeningNotice {
   charged: number
 }
 
+/**
+ * What a company's own screen says about the instructor's screening list: that it is under
+ * investigation, the numbers behind it, and every penalty it got. Unlike `ScreeningNotice`, which
+ * follows the one-round screen only, this follows what the instructor sees and acts on.
+ */
+export interface InvestigationNotice {
+  /** Its colour on the instructor's list now; null when it is not under investigation. */
+  level: 'yellow' | 'red' | null
+  /** Credits held, and planned emission, this year. */
+  held: number
+  need: number
+  /** More than this × need counts as stockpiling, and a penalty takes back what is above it… */
+  limit: number
+  /** …which is this many tonnes now (0 once the year is settled). */
+  over: number
+  /** Credits it bought above the limit are part of why it is under investigation. */
+  stockpiling: boolean
+  /** Extra profit made reselling such credits, still open to a charge, and that charge (€). */
+  profit: number
+  charge: number
+  /** A penalty takes the extra profit back, plus this many times it. */
+  fineMultiple: number
+  /** The one-round cornering screen's reasons, while they are fresh. */
+  reasons: string[]
+  /** Penalties so far, and what they took back (t) and charged (€) in total. */
+  penalties: number
+  takenTotal: number
+  chargedTotal: number
+  /** The last penalty, in the round it was given and the next (`screening.holdRounds`). */
+  latest: { qty: number; price: number; profit: number; charged: number } | null
+}
+
 /** One company in the instructor's screening table: every emitter, listed or not. */
 export interface ScreeningRow {
   id: string
@@ -744,8 +776,13 @@ export interface YouView {
   auctionBid: AuctionBid | null
   /** Borrowing from next year's share — null when the session has it switched off. */
   borrow: BorrowView | null
-  /** Set while this company is under the regulator's market-cornering screening. */
+  /**
+   * Set while the one-round cornering screen has this company flagged. RL agents observe it and
+   * were trained on exactly this signal; what the player is shown is `investigation`.
+   */
   screening: ScreeningNotice | null
+  /** What the player is told: under investigation (yellow or red on the instructor's list), or penalized. */
+  investigation: InvestigationNotice | null
   /** Auctioning mode: credits won at the auction. */
   auctionAward: number | null
   /** This company's executed trades, newest first. */

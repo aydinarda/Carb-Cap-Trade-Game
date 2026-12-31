@@ -29,7 +29,11 @@ export function YearSummaryScreen({ snap }: { snap: PlayerSnapshot }) {
       )}
 
       {snap.you.settlement && (
-        <SettlementCard settlement={snap.you.settlement} scoreTotal={snap.you.score} />
+        <SettlementCard
+          settlement={snap.you.settlement}
+          scoreTotal={snap.you.score}
+          authorityCharges={snap.you.investigation?.chargedTotal}
+        />
       )}
 
       {snap.you.settlement && carry !== 0 && (
