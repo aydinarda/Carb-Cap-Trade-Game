@@ -285,8 +285,9 @@ export function tryPlace(
   side: OrderSide,
   qty: number,
   price: number,
+  maxStep = session.state.config.bots.maxStep,
 ): boolean {
-  const q = round1(Math.min(qty, session.state.config.bots.maxStep))
+  const q = round1(Math.min(qty, maxStep))
   const p = round1(price)
   if (!(q > 0) || !(p > 0)) return false
   try {

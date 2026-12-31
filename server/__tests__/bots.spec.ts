@@ -3,12 +3,16 @@ import {
   buildMarketView,
   createRng,
   expectedEmission,
+  installCost,
+  installValue,
+  isPureTrader,
   openSellRemaining,
   round1,
 } from '../../shared/engine'
 import * as compliance from '../bots/compliance'
 import * as marketMaker from '../bots/marketMaker'
 import * as noise from '../bots/noise'
+import * as planner from '../bots/planner'
 import * as speculator from '../bots/speculator'
 import { auctionReference, botAvgCost, disperse, priceCeiling, referencePrice, sellCapacity, trySubmitSweep } from '../bots/helpers'
 import { Session } from '../session'
@@ -956,5 +960,154 @@ describe('bots under market screening buy only what they need', () => {
     expect(watched.bid.qty).toBeCloseTo(watched.planned, 0) // it holds nothing at an auctioning cap stage
     expect(watched.bid.steps).toBeUndefined() // the banking steps are gone: a single bid
     expect(free.bid.steps!.length).toBeGreaterThan(1)
+  })
+})
+
+describe('planner bots cover their own need and do nothing else (2026-12-31)', () => {
+  /** A planner owing 200 t, between two companies that can trade with each other, at an open market. */
+  const openMarket = () => {
+    const s = new Session('benchmarking', 1)
+    const bot = s.addBot('planner', 'Heavy Materials')
+    s.addPlayer('Seller', 'Transport')
+    s.addPlayer('Buyer', 'Power & Utilities')
+    s.startYear()
+    s.closeCapStage()
+    s.openTrade()
+    s.currentYearRecord()!.carriedIn[bot.id] = -200
+    return { s, bot, rt: {} as BotRuntime }
+  }
+  /** One trade between the two others, which is what moves the round's average price. */
+  const print = (s: Session, qty: number, price: number) => {
+    s.placeOrder('P2', 'sell', qty, price)
+    s.placeOrder('P3', 'buy', qty, price)
+  }
+  const tick = (s: Session, id: string, rt: BotRuntime, times = 1) => {
+    let acted = false
+    for (let i = 0; i < times; i++) acted = planner.trade(ctxFor(s, id, 42, rt))
+    return acted
+  }
+  const openOrders = (s: Session, id: string) =>
+    s.currentYearRecord()!.orders.filter((o) => o.playerId === id && o.status === 'open')
+  const missing = (s: Session, id: string) => round1(s.plannedEmission(id) - s.creditsHeld(id))
+
+  it('is an ordinary company: in an industry, with its history and its free credits', () => {
+    const { s, bot } = openMarket()
+    expect(bot).toMatchObject({ name: 'Planner-Bot 1', botType: 'planner', industry: 'Heavy Materials' })
+    expect(isPureTrader(bot)).toBe(false)
+    expect(s.currentYearRecord()!.freeAllocation[bot.id]).toBeGreaterThan(0)
+  })
+
+  it('bids once at the auction, for exactly what it is missing and never above the fine', () => {
+    const bidAt = (openingReferenceFraction: number) => {
+      const s = new Session('auctioning', 1, { market: { openingReferenceFraction } })
+      const bot = s.addBot('planner')
+      s.startYear()
+      expect(planner.auction(ctxFor(s, bot.id))).toBe(true)
+      const bid = s.currentYearRecord()!.auctionBid[bot.id]
+      expect(bid.steps).toBeUndefined()
+      expect(bid.qty).toBe(missing(s, bot.id))
+      return bid.price
+    }
+    expect(bidAt(0.2)).toBeCloseTo(20 * 1.65, 5)
+    expect(bidAt(0.9)).toBe(100)
+  })
+
+  it('leaves the auction and the market alone when it already holds enough', () => {
+    const s = new Session('hybrid', 1)
+    const bot = s.addBot('planner')
+    s.addPlayer('Human', 'Transport')
+    s.startYear()
+    const rec = s.currentYearRecord()!
+    rec.carriedIn[bot.id] = 10_000
+    expect(planner.auction(ctxFor(s, bot.id))).toBe(false)
+    s.closeCapStage()
+    s.openTrade()
+    tick(s, bot.id, {}, 12)
+    // Not one sell order either: what is left over covers the next round.
+    expect(rec.orders.filter((o) => o.playerId === bot.id)).toHaveLength(0)
+  })
+
+  it("waits, then asks for all of it in one order at the round's average price, not the last one", () => {
+    const { s, bot, rt } = openMarket()
+    print(s, 10, 20)
+    print(s, 30, 40) // average 35, last trade 40
+    const short = missing(s, bot.id)
+    expect(short).toBeGreaterThan(s.state.config.bots.maxStep)
+
+    tick(s, bot.id, rt, 7)
+    expect(openOrders(s, bot.id)).toHaveLength(0)
+    tick(s, bot.id, rt)
+    expect(openOrders(s, bot.id)).toMatchObject([{ side: 'buy', qty: short, price: 38.5 }])
+  })
+
+  it('keeps that one order while nothing changes and replaces it when the average or its need does', () => {
+    const { s, bot, rt } = openMarket()
+    print(s, 40, 30)
+    tick(s, bot.id, rt, 8)
+    const [first] = openOrders(s, bot.id)
+    expect(tick(s, bot.id, rt)).toBe(false)
+    expect(openOrders(s, bot.id)).toEqual([first])
+
+    // Somebody sells it part of what it wants: the rest of the same order still fits its need.
+    s.placeOrder('P2', 'sell', 10, 30)
+    expect(s.creditsHeld(bot.id)).toBeGreaterThan(0)
+    tick(s, bot.id, rt)
+    const [after] = openOrders(s, bot.id)
+    expect(openOrders(s, bot.id)).toHaveLength(1)
+    expect(after.remaining).toBe(missing(s, bot.id))
+  })
+
+  it('goes by the shortest market so far, within bounds', () => {
+    const startsAt = (firstMarket: number) => {
+      const { s, bot, rt } = openMarket()
+      tick(s, bot.id, rt, firstMarket)
+      s.closeTrade()
+      s.advanceYear()
+      s.closeCapStage()
+      s.openTrade()
+      s.currentYearRecord()!.carriedIn[bot.id] = -200
+      let n = 0
+      while (openOrders(s, bot.id).length === 0 && n < 100) {
+        tick(s, bot.id, rt)
+        n++
+      }
+      return n
+    }
+    expect(startsAt(20)).toBe(12)
+    expect(startsAt(3)).toBe(5)
+    expect(startsAt(60)).toBe(16)
+  })
+
+  it('abates once a round, by the step worth most at the average price', () => {
+    const { s, bot, rt } = openMarket()
+    print(s, 40, 60)
+    const { abatement } = s.state.config
+    const worth = (to: number) => installValue({
+      step: to,
+      cost: installCost(s.unabatedFor(bot, s.state.currentYear), 0, to, abatement.sectors['Heavy Materials'], s.abatementFixedCost(bot.id)),
+      unabated: s.unabatedFor(bot, s.state.currentYear), price: 60, horizon: abatement.investmentHorizon,
+    })
+    const steps = Array.from({ length: Math.round(s.roundAbatementCeiling(bot.id) * 100) }, (_, i) => (i + 1) / 100)
+    const best = Math.max(...steps.map(worth))
+    tick(s, bot.id, rt, 8)
+    expect(best).toBeGreaterThan(0)
+    expect(worth(bot.abatementCommitted)).toBe(best)
+
+    // Once: every further step in the same round would pay the retrofit fee again.
+    const installed = bot.abatementCommitted
+    print(s, 200, 100)
+    tick(s, bot.id, rt, 3)
+    expect(bot.abatementCommitted).toBe(installed)
+  })
+
+  it('does not abate at a price no step pays for', () => {
+    const { s, bot, rt } = openMarket()
+    print(s, 40, 0.5)
+    tick(s, bot.id, rt, 12)
+    expect(bot.abatementCommitted).toBe(0)
+  })
+
+  it('refuses a negative setting', () => {
+    expect(() => resolveConfig({ bots: { planner: { coverFrom: -1 } } })).toThrow('bots.planner.coverFrom')
   })
 })

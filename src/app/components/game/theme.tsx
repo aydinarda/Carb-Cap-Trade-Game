@@ -142,8 +142,9 @@ export const TRADE_FLOW: Record<CapMode, string[]> = {
 }
 
 /** Backend bot archetype labels (auctioning mode). */
-export const BOT_LABELS: Record<'compliance' | 'marketMaker' | 'speculator' | 'noise', string> = {
+export const BOT_LABELS: Record<'compliance' | 'planner' | 'marketMaker' | 'speculator' | 'noise', string> = {
   compliance: 'Compliance',
+  planner: 'Planner',
   marketMaker: 'Market maker',
   speculator: 'Speculator',
   noise: 'Noise',

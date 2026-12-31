@@ -20,7 +20,7 @@ import { BOT_LABELS, MODE_LABELS } from '../../components/game/theme'
 import { useGame } from '../../net/GameContext'
 import { agentPlays, ModePicker, SettingsPanel } from './HostControls'
 
-const BOT_TYPES: BotType[] = ['compliance', 'marketMaker', 'speculator', 'noise']
+const BOT_TYPES: BotType[] = ['compliance', 'planner', 'marketMaker', 'speculator', 'noise']
 
 export function HostLobbyScreen({ snap }: { snap: HostSnapshot }) {
   const { hostAction } = useGame()
@@ -215,11 +215,12 @@ export function HostLobbyScreen({ snap }: { snap: HostSnapshot }) {
               Bots trade in the order book, and bid in the auction where there is one. Compliance
               anchors price to fundamentals; market makers add liquidity; speculators &amp; noise add
               realism. About five is the sweet spot — two market makers already keep the book
-              two-sided, and more past that buys very little.
+              two-sided, and more past that buys very little. Planners are the hardest to beat: they buy
+              only what they are short of and never sell, so more than about five thin out the market.
               {snap.capMode === 'benchmarking' && (
                 <>
                   {' '}
-                  Compliance &amp; noise bots are real emitters and receive their sector benchmark;
+                  Compliance, planner &amp; noise bots are real emitters and receive their sector benchmark;
                   market makers &amp; speculators get none and buy an opening book instead.
                 </>
               )}

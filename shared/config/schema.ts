@@ -731,6 +731,17 @@ export interface BotsConfig {
     /** A slip's size is multiplied by U(1 − sizeJitter, 1 + sizeJitter). */
     sizeJitter: number
   }
+  /** The bot that only covers itself (server/bots/planner.ts). */
+  planner: {
+    /** Its auction bid, as a multiple of the previous round's closing price; never above the fine. */
+    bidAt: number
+    /** Its buy order in the market, as a multiple of the round's average price. */
+    coverAt: number
+    /** It starts buying this far into the shortest market so far, as a fraction of its length. */
+    coverFrom: number
+    /** The tick it starts on in its first market, whose length it cannot know. */
+    firstCoverTick: number
+  }
   compliance: {
     /** Dead band: ignore a gap smaller than this many tonnes. */
     minTradeSize: number

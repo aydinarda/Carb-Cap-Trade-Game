@@ -3,13 +3,14 @@ import { GameError, type Session } from '../session'
 import * as compliance from './compliance'
 import * as marketMaker from './marketMaker'
 import * as noise from './noise'
+import * as planner from './planner'
 import * as speculator from './speculator'
 import type { BotCtx, BotRuntime, BotType } from './types'
 
 const ARCHETYPES: Record<
   BotType,
   { trade: (c: BotCtx) => boolean; auction: (c: BotCtx) => boolean }
-> = { compliance, marketMaker, speculator, noise }
+> = { compliance, planner, marketMaker, speculator, noise }
 
 /**
  * Advances every bot in a session by one tick, and reports whether any of them acted.

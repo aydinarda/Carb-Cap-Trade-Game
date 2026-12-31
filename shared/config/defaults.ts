@@ -281,17 +281,18 @@ export const DEFAULT_GAME_CONFIG: GameConfig = {
     //    firms lose their low steps, end the round short, and bid the market to twice the fine.
     //  - market makers σ 0.05, centred, skew +1: tight, they must win their book.
     //  - speculators σ 0.12, centred, skew −2: a bargain tranche at lower prices.
+    //  - planners bid a single step (spread 0): they are told what they need, not where the price is.
     //  - noise σ 0.15, centred, symmetric. For scale: the market lands ~22% (median) from the
     //    auction reference.
     sweep: {
       steps: 5,
       shape: 'normal',
-      spread: { compliance: 0.075, marketMaker: 0.05, speculator: 0.12, noise: 0.15 },
-      skew: { compliance: 2, marketMaker: 1, speculator: -2, noise: 0 },
-      placement: { compliance: 'coverFirst', marketMaker: 'centred', speculator: 'centred', noise: 'centred' },
-      bank: { compliance: 0.1, marketMaker: 0, speculator: 0, noise: 0 },
+      spread: { compliance: 0.075, planner: 0, marketMaker: 0.05, speculator: 0.12, noise: 0.15 },
+      skew: { compliance: 2, planner: 0, marketMaker: 1, speculator: -2, noise: 0 },
+      placement: { compliance: 'coverFirst', planner: 'centred', marketMaker: 'centred', speculator: 'centred', noise: 'centred' },
+      bank: { compliance: 0.1, planner: 0, marketMaker: 0, speculator: 0, noise: 0 },
     },
-    sigma: { compliance: 0.05, marketMaker: 0.08, speculator: 0.12, noise: 0.2 },
+    sigma: { compliance: 0.05, planner: 0, marketMaker: 0.08, speculator: 0.12, noise: 0.2 },
     marketMaker: {
       minMargin: 2.5,
       spreadFrac: 0.06,
@@ -329,6 +330,9 @@ export const DEFAULT_GAME_CONFIG: GameConfig = {
       auctionJitter: 0.1,
       sizeJitter: 0.5,
     },
+    // Measured in rl/ against the trained agents. 1.65 is a hair above the most those bid, and tick 8
+    // is 20 s into the market.
+    planner: { bidAt: 1.65, coverAt: 1.1, coverFrom: 0.6, firstCoverTick: 8 },
     // minTradeSize is TONNES and does not scale with money; priceStep is money.
     // debtPush 1: bid in proportion — a carried shortfall of half this year's emission bids 1.5×.
     compliance: { minTradeSize: 0.5, priceStep: 0.5, coverTarget: 1.1, auctionBandFrac: 0.15, debtPush: 1 },

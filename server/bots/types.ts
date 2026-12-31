@@ -32,6 +32,8 @@ export interface BotRuntime {
    */
   tradeTicks?: number
   tradeTicksYear?: number
+  /** The shortest market this bot has seen, in ticks: how a planner guesses how long one lasts. */
+  shortestMarket?: number
 }
 
 /** Everything an archetype's advance() needs. */

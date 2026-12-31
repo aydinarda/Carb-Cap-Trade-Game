@@ -9,7 +9,7 @@ export type { ScreeningColor } from './engine/screening'
 export type CapMode = 'grandfathering' | 'benchmarking' | 'auctioning' | 'hybrid'
 
 /** Backend bot archetypes (auctioning mode). See server/bots/. */
-export type BotType = 'compliance' | 'marketMaker' | 'speculator' | 'noise'
+export type BotType = 'compliance' | 'planner' | 'marketMaker' | 'speculator' | 'noise'
 
 export type Phase =
   | 'lobby' // registration open, players joining and picking industries

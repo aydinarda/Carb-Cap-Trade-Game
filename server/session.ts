@@ -71,6 +71,7 @@ import type {
 
 const BOT_LABELS: Record<BotType, string> = {
   compliance: 'Firm-Bot',
+  planner: 'Planner-Bot',
   marketMaker: 'MM-Bot',
   speculator: 'Spec-Bot',
   noise: 'Noise-Bot',
@@ -1152,7 +1153,7 @@ export class Session {
     // A market maker sits in its own sector, not an industry. The draw above still runs for it
     // so the seeded stream, and with it every later bot and student, stays where it was.
     const ind: Sector = botType === 'marketMaker' ? MARKET_MAKER_SECTOR : botType === 'noise' ? NOISE_SECTOR : drawn
-    const isEmitter = botType === 'compliance' || botType === 'noise'
+    const isEmitter = botType === 'compliance' || botType === 'planner' || botType === 'noise'
     let profile = isEmitter
       ? generateHistoryForIndustry(drawn, this.rng, this.state.config.emissions)
       : flatTinyHistory(ind, this.state.config)
