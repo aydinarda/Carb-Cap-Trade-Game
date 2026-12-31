@@ -20,7 +20,7 @@ reference — never edit that folder). Currently implemented:
 | **Abatement** | ✅ each company chooses a cut fraction against its sector MAC curve (`a + b·f`); optimal play is where marginal cost meets the carbon price |
 | **Penalty settlement** | ✅ uncovered tonnes are charged `penaltyRate` each — the effective ceiling on the market price |
 | **Banking / make-good** | ✅ EU-ETS carry: a surplus year banks allowances, an uncovered year carries a make-good debt on top of the penalty; leftovers are monetized at the final price |
-| **Market bots** | ✅ five archetypes (compliance, planner, market maker, speculator, noise) in any mode with a market; they anchor to the previous year's price with the penalty as the ceiling. The planner buys only what it is short of, late in the round, and never sells: the hardest one to beat. **About five is the sweet spot** — two market makers already keep the book two-sided, and past that extra bots cost CPU without tightening the market |
+| **Market bots** | ✅ five archetypes (compliance, planner, market maker, speculator, noise) in any mode with a market; they anchor to the previous year's price with the penalty as the ceiling. The planner buys only what it is short of, late in the round, and never sells: the hardest one to beat. Market makers sell into a rise: 30% of their spare stock once the price is 10% above last year's close, 30% more at 20%. **About five is the sweet spot** — two market makers already keep the book two-sided, and past that extra bots cost CPU without tightening the market |
 | **Mode switching** | ✅ instructor can change the cap mechanism in the lobby and between years |
 
 A company's raw score is its cumulative cost — abatement spend + credit purchases − sale

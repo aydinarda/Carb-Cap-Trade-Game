@@ -306,9 +306,10 @@ export function trySell(
   botId: string,
   qty: number,
   price: number,
+  maxStep?: number,
 ): boolean {
   const cap = sellCapacity(session, record, botId)
-  return tryPlace(session, botId, 'sell', Math.min(qty, cap), price)
+  return tryPlace(session, botId, 'sell', Math.min(qty, cap), price, maxStep)
 }
 
 /**

@@ -567,8 +567,19 @@ export interface MarketMakerConfig {
    * A fraction rather than a fixed size so the shedding is proportional: a maker at target
    * quotes `quoteSize` and behaves exactly as before, and one holding a large excess offers
    * enough to clear it over the year instead of over a decade. 0 restores the old behaviour.
+   *
+   * `bots.maxStep` still cuts the order, so in practice a maker far above its target offers 40 t
+   * at a time whatever this asks for. A large stock leaves through `release` instead.
    */
   excessShedFrac: number
+  /**
+   * Selling into a rise. For each step, once the recent price is `rise` above last round's close,
+   * the maker offers `share` of its stock in ONE order at that price, which `maxStep` does not cut
+   * and which waits there until it is sold. The stock is what it brought into the market above its
+   * target, so steps of 0.3 and 0.3 give out at most 60% of it in a round. While the price is quiet
+   * or falling it keeps its stock. Steps go from the smallest rise up; an empty list switches it off.
+   */
+  release: { rise: number; share: number }[]
   /**
    * How many times the maker acts per bot tick. 1 is one pass, like every other archetype.
    *

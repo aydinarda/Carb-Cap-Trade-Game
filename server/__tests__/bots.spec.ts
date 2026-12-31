@@ -628,6 +628,115 @@ describe('market maker quotes stay inside the band around the recent price', () 
   })
 })
 
+describe('the market maker sells into a rise (bots.marketMaker.release, 2026-12-31)', () => {
+  /** A maker sitting on 1,000 t in the second round, after a first one that closed at 50. */
+  const secondRound = (config?: DeepPartial<GameConfig>) => {
+    const s = new Session('benchmarking', 1, config)
+    const mm = s.addBot('marketMaker')
+    s.addPlayer('Seller', 'Power & Utilities')
+    s.addPlayer('Buyer', 'Heavy Materials')
+    s.startYear()
+    s.closeCapStage()
+    s.openTrade()
+    print(s, 50)
+    s.closeTrade()
+    s.advanceYear()
+    s.closeCapStage()
+    s.openTrade()
+    s.currentYearRecord()!.carriedIn[mm.id] = 1000
+    return { s, mm, rt: warmMaker(s, mm.id) }
+  }
+  /** Five trades between the two companies: the recent price is `price` afterwards. */
+  const print = (s: Session, price: number) => {
+    for (let i = 0; i < 5; i++) {
+      s.placeOrder('P2', 'sell', 1, price)
+      s.placeOrder('P3', 'buy', 1, price)
+    }
+  }
+  /** The maker's sell orders above the 40 t its ordinary quote is cut at. */
+  const releases = (s: Session, id: string) =>
+    s.currentYearRecord()!.orders
+      .filter((o) => o.playerId === id && o.side === 'sell' && o.qty > s.state.config.bots.maxStep)
+      .map((o) => ({ qty: o.qty, price: o.price }))
+  /** What the maker brought into the market above its target. */
+  const stock = (s: Session) => 1000 - s.state.config.bots.marketMaker.invFrac * s.circulatingCap()
+
+  it('keeps its stock while the price stays under a 10% rise', () => {
+    const { s, mm, rt } = secondRound()
+    for (const price of [40, 50, 54.9]) {
+      print(s, price)
+      marketMaker.trade(ctxFor(s, mm.id, 42, rt))
+    }
+    expect(releases(s, mm.id)).toEqual([])
+  })
+
+  it('offers 30% of it in one order past 10%, and another 30% past 20%, once each', () => {
+    const { s, mm, rt } = secondRound()
+    print(s, 56)
+    for (let i = 0; i < 4; i++) marketMaker.trade(ctxFor(s, mm.id, 42, rt))
+    const first = { qty: round1(0.3 * stock(s)), price: 56 }
+    expect(first.qty).toBeGreaterThan(100)
+    expect(releases(s, mm.id)).toEqual([first])
+
+    // Somebody buys everything it offers and the price goes on: the second step counts from the same stock.
+    s.placeOrder('P3', 'buy', openSellRemaining(s.currentYearRecord()!.orders, mm.id), 60)
+    print(s, 61)
+    for (let i = 0; i < 4; i++) marketMaker.trade(ctxFor(s, mm.id, 42, rt))
+    expect(releases(s, mm.id)).toEqual([first, { qty: first.qty, price: 61 }])
+  })
+
+  it('takes both steps at once after a jump, and waits at that price when the market falls back', () => {
+    const { s, mm, rt } = secondRound()
+    print(s, 70)
+    marketMaker.trade(ctxFor(s, mm.id, 42, rt))
+    const both = releases(s, mm.id)
+    expect(both).toEqual(Array(2).fill({ qty: round1(0.3 * stock(s)), price: 70 }))
+    print(s, 45)
+    for (let i = 0; i < 3; i++) marketMaker.trade(ctxFor(s, mm.id, 42, rt))
+    expect(releases(s, mm.id)).toEqual(both)
+    expect(s.creditsHeld(mm.id)).toBeGreaterThan(950)
+  })
+
+  it('has nothing to climb from in the first round, and starts over in the next one', () => {
+    const s = new Session('benchmarking', 1)
+    const mm = s.addBot('marketMaker')
+    s.addPlayer('Seller', 'Power & Utilities')
+    s.addPlayer('Buyer', 'Heavy Materials')
+    s.startYear()
+    s.closeCapStage()
+    s.openTrade()
+    s.currentYearRecord()!.carriedIn[mm.id] = 1000
+    const rt = warmMaker(s, mm.id)
+    print(s, 50) // twice the 25 the game opens at, which nobody ever paid
+    marketMaker.trade(ctxFor(s, mm.id, 42, rt))
+    expect(releases(s, mm.id)).toEqual([])
+
+    for (const [close, price, steps] of [[50, 60, 2], [60, 68, 1]]) {
+      s.closeTrade()
+      s.advanceYear()
+      s.closeCapStage()
+      s.openTrade()
+      s.currentYearRecord()!.carriedIn[mm.id] = 1000
+      for (let i = 0; i < s.state.config.bots.marketMaker.quietTicks; i++) marketMaker.trade(ctxFor(s, mm.id, 42, rt))
+      print(s, price)
+      marketMaker.trade(ctxFor(s, mm.id, 42, rt))
+      expect(releases(s, mm.id), `after a close at ${close}`).toHaveLength(steps)
+    }
+  })
+
+  it('is off with no steps, and refuses steps it cannot honour', () => {
+    const { s, mm, rt } = secondRound({ bots: { marketMaker: { release: [] } } })
+    print(s, 80)
+    marketMaker.trade(ctxFor(s, mm.id, 42, rt))
+    expect(releases(s, mm.id)).toEqual([])
+    const refused = (release: { rise: number; share: number }[]) =>
+      expect(() => resolveConfig({ bots: { marketMaker: { release } } })).toThrow('bots.marketMaker.release')
+    refused([{ rise: 0.2, share: 0.3 }, { rise: 0.1, share: 0.3 }])
+    refused([{ rise: 0.1, share: 0.7 }, { rise: 0.2, share: 0.7 }])
+    refused([{ rise: 0, share: 0.3 }])
+  })
+})
+
 describe('bot archetypes under benchmarking (no primary auction)', () => {
   for (const [name, arch] of Object.entries(ARCHETYPES)) {
     it(`${name}: trades on free allocation without shorting`, () => {
@@ -749,9 +858,9 @@ describe("bots' auction reference (bots.reference)", () => {
   }
   const opening = { bots: { reference: { missing: 'opening' as const } } }
 
-  it('weighs the last three rounds 50/30/20 and adds a tenth of the last change', () => {
+  it('weighs the last three rounds 80/15/5 and adds a tenth of the last change', () => {
     const s = playRounds(twoCompanies(), [10, 20, 40])
-    expect(auctionReference(s)).toBe(round1(0.5 * 40 + 0.3 * 20 + 0.2 * 10 + 0.1 * (40 - 20)))
+    expect(auctionReference(s)).toBe(round1(0.8 * 40 + 0.15 * 20 + 0.05 * 10 + 0.1 * (40 - 20)))
   })
 
   it('opens at the opening value, then rescales the weights over the rounds it has', () => {
@@ -761,9 +870,9 @@ describe("bots' auction reference (bots.reference)", () => {
     // Round 2 anchors to round 1's close — not pulled toward the 25 placeholder.
     expect(auctionReference(playRounds(twoCompanies(), [60]))).toBe(60)
     // Round 3: the two weights it has, rescaled to add up to 1, plus the trend.
-    expect(auctionReference(playRounds(twoCompanies(), [10, 20]))).toBe(round1((0.5 * 20 + 0.3 * 10) / 0.8 + 0.1 * (20 - 10)))
+    expect(auctionReference(playRounds(twoCompanies(), [10, 20]))).toBe(round1((0.8 * 20 + 0.15 * 10) / 0.95 + 0.1 * (20 - 10)))
     // The other rule: missing rounds count at the opening value.
-    expect(auctionReference(playRounds(twoCompanies(opening), [60]))).toBe(round1(0.5 * 60 + 0.3 * 25 + 0.2 * 25 + 0.1 * (60 - 25)))
+    expect(auctionReference(playRounds(twoCompanies(opening), [60]))).toBe(round1(0.8 * 60 + 0.15 * 25 + 0.05 * 25 + 0.1 * (60 - 25)))
   })
 
   it('is editable, and off falls back to the plain previous close', () => {
@@ -791,7 +900,7 @@ describe("bots' auction reference (bots.reference)", () => {
       t.closeTrade()
       t.advanceYear()
     }
-    expect(auctionReference(t)).toBe(round1((0.5 * 40 + 0.3 * 20) / 0.8 + 0.1 * (40 - 20)))
+    expect(auctionReference(t)).toBe(round1((0.8 * 40 + 0.15 * 20) / 0.95 + 0.1 * (40 - 20)))
     expect(referencePrice(t)).toBe(t.openingReference())
     expect(t.openingReference()).toBe(40)
     expect(playerSnapshotPrev(t)).toBe(40)

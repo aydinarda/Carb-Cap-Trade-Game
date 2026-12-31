@@ -1,4 +1,5 @@
-import { buildMarketView, round1 } from '../../shared/engine'
+import { buildMarketView, round1, tradedNet } from '../../shared/engine'
+import type { YearRecord } from '../../shared/types'
 import {
   auctionReference,
   clamp,
@@ -36,6 +37,27 @@ function makerTarget(session: BotCtx['session'], invFrac: number): number {
   return target
 }
 
+/**
+ * Offers part of the stock when the price climbs (`marketMaker.release`): one order for each step the
+ * recent price has passed since last round's close, taken once a round. The order waits at the price
+ * it was placed at, so the price can only climb on once it is sold.
+ */
+function sellIntoRise({ session, bot, rt }: BotCtx, record: YearRecord, ref: number, target: number): boolean {
+  const { marketMaker, minPrice } = session.state.config.bots
+  const last = marketMaker.release.length > 0 ? session.previousMarketPrice() : null
+  // The first round has no close to climb from.
+  if (last === null) return false
+  let acted = false
+  for (const { rise, share } of marketMaker.release.slice(rt.releases ?? 0)) {
+    if (ref < last * (1 + rise)) break
+    rt.releases = (rt.releases ?? 0) + 1
+    const brought = session.creditsHeld(bot.id) - tradedNet(record.trades, bot.id)
+    const price = clamp(round1(ref), minPrice, priceCeiling(session))
+    acted = trySell(session, record, bot.id, share * (brought - target), price, Infinity) || acted
+  }
+  return acted
+}
+
 export function trade(ctx: BotCtx): boolean {
   const { session, bot } = ctx
   const record = session.currentYearRecord()
@@ -58,6 +80,7 @@ export function trade(ctx: BotCtx): boolean {
     if (ctx.rt.tradeTicksYear !== record.year) {
       ctx.rt.tradeTicksYear = record.year
       ctx.rt.tradeTicks = 0
+      ctx.rt.releases = 0
     }
     ctx.rt.tradeTicks = (ctx.rt.tradeTicks ?? 0) + 1
   }
@@ -105,7 +128,7 @@ export function trade(ctx: BotCtx): boolean {
   const bid = clamp(round1(ref * (1 - band * (1 - lean))), minPrice, P)
   const ask = clamp(round1(ref * (1 + band * lean)), minPrice, P)
 
-  let acted = false
+  let acted = sellIntoRise(ctx, record, ref, target)
 
   // Opportunistic legs, held to the same rule: only buy at or below the recent price, only
   // sell at or above it. Without this gate "everything it sells" would not be inside the band.

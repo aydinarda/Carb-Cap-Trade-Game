@@ -268,9 +268,12 @@ export const DEFAULT_GAME_CONFIG: GameConfig = {
     seed: { marketMakerFrac: 0.18, speculatorFlat: 20, underAuction: false },
     maxStep: 40,
     minPrice: 0.5,
-    // The auction's reference point: 50% last round + 30% the one before + 20% the one before
+    // The auction's reference point: 80% last round + 15% the one before + 5% the one before
     // that + a tenth of the last change; early rounds use the weights of the rounds they have.
-    reference: { enabled: true, weights: [0.5, 0.3, 0.2], trend: 0.1, missing: 'renormalize' },
+    // It was 50/30/20 until 2026-12-31. As the price rises, bids that far behind it fall under the
+    // auction's reserve price, a fifth of the credits goes unsold and the market jumps: over 96
+    // simulated games of a class with students the dearest round averaged 123 €, now 85 €.
+    reference: { enabled: true, weights: [0.8, 0.15, 0.05], trend: 0.1, missing: 'renormalize' },
     // Five steps, one σ apart, around each bot's bid (server/bots/sweepShape.ts).
     //  - compliance, 'coverFirst': its old bid stays whole on top — a firm that must cover never
     //    wins less than it did — and 10% more is bid on four steps 7.5% apart below it, thinning
@@ -306,9 +309,12 @@ export const DEFAULT_GAME_CONFIG: GameConfig = {
       // by companies that actually have to surrender it.
       invFrac: 0.08,
       quoteSize: 15,
-      // A fifth of the excess per tick: geometric, so most of an overhang clears within a
-      // trade window rather than compounding across years. See `excessShedFrac`.
+      // A fifth of the excess per tick, cut at `maxStep`. See `excessShedFrac`.
       excessShedFrac: 0.2,
+      // The instructor's rule (2026-12-31): 10% above last round's close brings out 30% of the
+      // stock, 20% another 30%. In the same games it takes the dearest round from 85 to 77 €. In a
+      // room full of RL agents it does not move the price: they buy the stock up early.
+      release: [{ rise: 0.1, share: 0.3 }, { rise: 0.2, share: 0.3 }],
       // Three passes. The maker two-sides a book twenty compliance bots trade into, so one
       // pass per tick left it permanently behind the market it is supposed to be making.
       actionsPerTick: 3,

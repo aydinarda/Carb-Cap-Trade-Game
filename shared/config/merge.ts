@@ -99,6 +99,15 @@ export function validateConfig(config: GameConfig): GameConfig {
     throw new ConfigError('bots.compliance.debtPush must be between 0 and 10.')
   }
   for (const [key, value] of Object.entries(config.bots.planner)) positive(value, `bots.planner.${key}`)
+  // The makers' release: rises above 0 in ascending order, and never more than the whole stock.
+  const release = config.bots.marketMaker.release
+  if (
+    !Array.isArray(release) ||
+    release.some((r, i) => !(r.rise > (i ? release[i - 1].rise : 0)) || !(r.share > 0)) ||
+    release.reduce((sum, r) => sum + r.share, 0) > 1 + 1e-9
+  ) {
+    throw new ConfigError('bots.marketMaker.release must have ascending rises and shares that add up to at most 1.')
+  }
   // Bot sweeps: 1 to 5 steps (the auction's limit), and a spread that keeps every step positive.
   const sweep = config.bots.sweep
   if (!Number.isInteger(sweep.steps) || sweep.steps < 1 || sweep.steps > 5) {
